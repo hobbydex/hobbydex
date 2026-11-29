@@ -38,7 +38,8 @@ function ownPages(p: Part): Set<string> {
   }
   return out;
 }
-const withUnit = (s: string, unit?: string) => (unit ? `${s} ${unit}` : s);
+// cell counts and turns read as one word: "1-8S", "12T"
+const withUnit = (s: string, unit?: string) => (!unit ? s : unit === 'S' || unit === 'T' ? `${s}${unit}` : `${s} ${unit}`);
 const rangeText = (v: unknown) => (Array.isArray(v) ? (v[0] === v[1] ? num(v[0]) : `${num(v[0])}-${num(v[1])}`) : num(v as number));
 /** An enum value as the site shows it: the field's label for it (`labels`), else the value as written. */
 export const enumLabel = (f: SpecField, x: string) => f.labels?.[x] ?? x;
@@ -50,14 +51,20 @@ export function specFieldsOf(p: Part): SpecField[] {
   return fields.filter((f) => Object.entries(f.when ?? {}).every(([k, vals]) => vals.includes(rec[k] as string)));
 }
 
-/** One row per field the part has a value for. */
-export function specRows(p: Part): SpecRow[] {
+const given = (v: unknown) => v !== undefined && v !== null && v !== '';
+
+/** One row per field the part has a value for, less the fields in `skip` (shown elsewhere on the page). A figure with
+ * `at` reads "13.56 kg·cm at 8.4 V", and the field it is stated at has no row of its own. */
+export function specRows(p: Part, skip: string[] = []): SpecRow[] {
   const rec = p as unknown as Record<string, unknown>;
   const rows: SpecRow[] = [];
   const own = ownPages(p);
-  for (const f of specFieldsOf(p)) {
+  const fields = specFieldsOf(p).filter((f) => !skip.includes(f.field));
+  const byField = new Map(fields.map((f) => [f.field, f]));
+  const atShown = new Set(fields.filter((f) => f.at && given(rec[f.field]) && given(rec[f.at])).map((f) => f.at!));
+  for (const f of fields) {
     const v = rec[f.field];
-    if (v === undefined || v === null || v === '') continue;
+    if (!given(v) || atShown.has(f.field)) continue;
     let cells: SpecCell[];
     switch (f.type) {
       case 'bool': cells = [{ text: v ? 'yes' : 'no' }]; break;
@@ -83,6 +90,8 @@ export function specRows(p: Part): SpecRow[] {
         cells = [{ text: [v].flat().map(String).join(', ') }]; break;
       default: cells = [{ text: withUnit(Array.isArray(v) ? rangeText(v) : typeof v === 'number' ? num(v) : String(v), f.unit) }];
     }
+    const at = f.at ? byField.get(f.at) : undefined;
+    if (at && given(rec[at.field]) && cells.length === 1) cells[0].text += ` at ${withUnit(rangeText(rec[at.field]), at.unit)}`;
     const src = p.sources?.[f.field];
     rows.push({ field: f.field, label: f.label, cells, source: src && !own.has(src) ? src : undefined });
   }

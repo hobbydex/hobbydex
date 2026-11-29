@@ -57,8 +57,11 @@ if (Astro.props.redirect) return Astro.redirect(Astro.props.redirect, 301);
 const part = Astro.props.part!;   // set on every page that is not a redirect
 // the spec table of the part's category (spec_fields): every value of its fields is shown there only, so the facts list
 // keeps what identifies the part and the facts the category's spec does not hold (`out`: the field is not in the table)
-const specTable = specRows(part);
-const inSpec = new Set(specTable.map((r) => r.field));
+// a servo's torque and speed per voltage table holds its torque, speed and voltage: no rows for them here
+const PER_VOLTAGE = ['torque_kgcm', 'speed_s', 'voltage'];
+const perVoltage = part.category === 'servo' && (part.performance ?? []).length > 0;
+const specTable = specRows(part, perVoltage ? PER_VOLTAGE : []);
+const inSpec = new Set([...specTable.map((r) => r.field), ...(perVoltage ? PER_VOLTAGE : [])]);
 const out = (field: string) => !inSpec.has(field);
 const rec = part as unknown as Record<string, unknown>;
 const has = (field: string) => out(field) && rec[field] !== undefined && rec[field] !== null && rec[field] !== '';
@@ -286,7 +289,7 @@ const indexFilters = [part.category && `category:${catName(part.category)}`, par
     : !drawing && part.category && <span class={tint ? 'typeicon tinted' : 'typeicon'} title={catName(part.category)} style={tint ? `--tint:${tint.fill}` : undefined} data-dark={tint?.dark ? '' : undefined}><Icon name={partIcon(part)!} size="8rem" /></span>}
   </div>
   {drawing && <PartDimensions drawing={drawing} drawStd={drawStd} part={part} />}
-  <SpecTable rows={specTable}>{perfRows.length > 1 && inSpec.has('torque_kgcm') && <p class="muted"><a href="#performance">Torque and speed at each voltage</a></p>}</SpecTable>
+  <SpecTable rows={specTable}>{perVoltage && <p class="muted"><a href="#performance">Torque and speed at each voltage</a></p>}</SpecTable>
   {part.notes && <p class="muted partnotes">{noteParts ? <>{noteParts[0]}<a href={readFrom!.page} rel="nofollow">{noteParts[1]}</a>{noteParts[2]}</> : part.notes}</p>}
   <DoubtNote on={!!dateDoubt(part)} />
   <FanLinks links={part.links} />
