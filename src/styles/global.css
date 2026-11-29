@@ -351,5 +351,5 @@ td .dslot:empty { display: inline-block; }
 table.spectable { max-width: 46rem; }
 table.spectable th { width: 1%; white-space: nowrap; background: none; font-size: 0.875rem; font-weight: 400; }
 table.spectable td { overflow-wrap: anywhere; }
-table.spectable .src { font-size: 0.8rem; white-space: nowrap; }
+p.specsrc { font-size: 0.875rem; margin-top: 0.25rem; }
 @media (max-width: 30rem) { table.spectable th { white-space: normal; width: 38%; } }

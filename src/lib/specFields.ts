@@ -1,11 +1,18 @@
 // A part's spec table from its category's `spec_fields` (hobbydex-rc docs/schema.md "Spec fields"): the fields the
 // category defines once, in its order, each with the part's value and, when it is not the part's own official page,
-// the page it comes from (`sources`).
+// the page it comes from (`sources`). Enum values show with the label their field gives (`labels`), plugs link their
+// connector spec.
 import { db, type Part, type SpecField } from './data';
 import { protocolSpecs } from './protocols';
+import { plugLinks, balanceSpecId } from './plugs';
 
 export type SpecCell = { text: string; part?: string; spec?: string; note?: string };
 export type SpecRow = { field: string; label: string; cells: SpecCell[]; source?: string };
+/** A page the table's values come from, with the labels of the rows it gives. */
+export type SpecSource = { url: string; labels: string[] };
+
+// the fields that hold a plug name (or a list of them): each links its connector spec
+const PLUG_FIELDS = new Set(['connector', 'motor_connector', 'receiver_connector', 'dc_input_connector', 'output_connector']);
 
 const cat = new Map(db.categories.map((c) => [c.id.split('/')[1], c]));
 
@@ -32,6 +39,9 @@ function ownPages(p: Part): Set<string> {
   return out;
 }
 const withUnit = (s: string, unit?: string) => (unit ? `${s} ${unit}` : s);
+const rangeText = (v: unknown) => (Array.isArray(v) ? (v[0] === v[1] ? num(v[0]) : `${num(v[0])}-${num(v[1])}`) : num(v as number));
+/** An enum value as the site shows it: the field's label for it (`labels`), else the value as written. */
+export const enumLabel = (f: SpecField, x: string) => f.labels?.[x] ?? x;
 
 /** The fields of the part's category that apply to it (`when`), whatever their value. */
 export function specFieldsOf(p: Part): SpecField[] {
@@ -51,10 +61,11 @@ export function specRows(p: Part): SpecRow[] {
     let cells: SpecCell[];
     switch (f.type) {
       case 'bool': cells = [{ text: v ? 'yes' : 'no' }]; break;
-      case 'range': cells = [{ text: withUnit(Array.isArray(v) ? `${num(v[0])}-${num(v[1])}` : num(v as number), f.unit) }]; break;
+      case 'range': cells = [{ text: withUnit(rangeText(v), f.unit) }]; break;
       case 'numbers': cells = [{ text: withUnit((v as number[]).map(num).join(', '), f.unit) }]; break;
       case 'dims': cells = [{ text: withUnit((v as number[]).join(' x '), f.unit) }]; break;
-      case 'enums': cells = [{ text: (v as string[]).map((x) => x.replace(/-/g, ' ')).join(', ') }]; break;
+      case 'enum': cells = [{ text: enumLabel(f, String(v)), note: f.field === 'mains_plug' && p.mains_plug_basis === 'name' ? 'stated in the part name' : undefined }]; break;
+      case 'enums': cells = [{ text: (v as string[]).map((x) => enumLabel(f, x)).join(', ') }]; break;
       case 'parts': cells = (v as (string | { part?: string; name?: string; note?: string })[]).map((x) => {
         // a row { part } or { name } with the maker's note (older data: a bare id or code)
         const row = typeof x === 'string' ? (x.startsWith('part/') ? { part: x } : { name: x }) : x;
@@ -64,11 +75,23 @@ export function specRows(p: Part): SpecRow[] {
       case 'string':
         // the protocol links its protocol specs where the part names them (docs/schema.md "Protocol specs")
         if (f.field === 'protocol' && protocolSpecs(p).length) { cells = protocolSpecs(p).map((s) => ({ text: s.name ?? s.id, spec: s.id })); break; }
-        cells = [{ text: String(v) }]; break;
-      default: cells = [{ text: withUnit(typeof v === 'number' ? num(v) : String(v), f.unit) }];
+        if (PLUG_FIELDS.has(f.field)) { cells = [v].flat().flatMap((c) => plugLinks(String(c))); break; }
+        // a battery's balance lead links the connector spec of its pin count; a plug the maker does not state says so
+        if (f.field === 'balance_connector' && balanceSpecId(p)) {
+          cells = [{ text: `${v} ${p.cells! + 1}-pin`, spec: balanceSpecId(p), note: p.balance_connector_basis === 'convention' ? 'usual for LiPo packs; not stated by the maker' : undefined }]; break;
+        }
+        cells = [{ text: [v].flat().map(String).join(', ') }]; break;
+      default: cells = [{ text: withUnit(Array.isArray(v) ? rangeText(v) : typeof v === 'number' ? num(v) : String(v), f.unit) }];
     }
     const src = p.sources?.[f.field];
     rows.push({ field: f.field, label: f.label, cells, source: src && !own.has(src) ? src : undefined });
   }
   return rows;
+}
+
+/** The pages the rows come from, other than the part's own official page, each once with the rows it gives. */
+export function specSources(rows: SpecRow[]): SpecSource[] {
+  const out = new Map<string, string[]>();
+  for (const r of rows) if (r.source) out.set(r.source, [...(out.get(r.source) ?? []), r.label]);
+  return [...out].map(([url, labels]) => ({ url, labels }));
 }
