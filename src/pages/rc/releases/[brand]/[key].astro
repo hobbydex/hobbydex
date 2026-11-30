@@ -75,8 +75,7 @@ const webLink = (d: { page?: string; url?: string; kind?: string }) => docPage(d
 const dated = dateSource(release);
 const coming = isComing(release);
 // the maker's page for this release: its own links (not fan sites), else its product_page documents (the maker page
-// that lists it), English first. Its own links are the Source line under the search box, so the Product page row
-// shows only the product_page documents of a release without them.
+// that lists it), English first. They are the Product page row of the facts, so the search box carries no Source line.
 const ownLinks = makerOwnLinks(release.links);
 const productPages = docs.filter((d) => d.kind === 'product_page' && webLink(d)).map((d) => ({ site: pageLabel(webLink(d)!), url: webLink(d)! }))
   .sort((a, b) => Number(b.site === 'English') - Number(a.site === 'English'));
@@ -157,7 +156,7 @@ const indexFilters = [release.status === 'discontinued' && 'status:discontinued'
   <h1><span>{brandName(release.brand)} {release.name}</span><Discontinued item={release} />{release.color && <Fragment set:html={' ' + colourDot(release.color)} />}</h1>
   {colourItems.length > 0 && <ColourSwitch label="Colours of this release" lead="Also available in" size="small" items={colourItems} />}
   {release.sources?.name && <p><FactSource field="name" url={release.sources.name} dot={false} /></p>}
-  <WebSearch query={release.number ? `"${release.number}" ${brandName(release.brand)}` : `${brandName(release.brand)} ${release.name}`} copy={release.number} copyLabel="Copy item number" links={release.links} />
+  <WebSearch query={release.number ? `"${release.number}" ${brandName(release.brand)}` : `${brandName(release.brand)} ${release.name}`} copy={release.number} copyLabel="Copy item number" />
   <div class="factsrow">
   <dl class="facts">
     {kit.placeholder ? <><dt>Chassis</dt><dd>not yet known</dd></> : <><dt>Platform</dt><dd><a href={url.platform(kit.id)}>{kit.name}</a>{release.sources?.kit && <FactSource field="kit" url={release.sources.kit} />}</dd></>}
@@ -174,7 +173,7 @@ const indexFilters = [release.status === 'discontinued' && 'status:discontinued'
     {(release.surface ?? kit.surface) && <><dt>Track surface</dt><dd>{(release.surface ?? kit.surface)!.join(', ')}</dd></>}
     {release.gtin && <><dt>{gtinLabel(release.gtin)}</dt><dd><Icon name="barcode" /> {release.gtin}</dd></>}
     {releaseArchive.length > 0 && <><dt>Product page</dt><dd>{releaseArchive.map((l, i) => <>{i > 0 && ' · '}<a href={l.url} rel="nofollow noopener" target="_blank">archived page</a></>)} <span class="muted">(no longer online)</span></dd></>}
-    {ownLinks.length === 0 && makerLinks.length > 0 && <><dt>Product page</dt><dd>{makerLinks.map((l, i, a) => <>{i > 0 && ' · '}<a href={l.url} rel="nofollow noopener" target="_blank">{a.length > 1 ? l.site : hostLabel(l.url)}</a></>)}</dd></>}
+    {makerLinks.length > 0 && <><dt>Product page</dt><dd>{makerLinks.map((l, i, a) => <>{i > 0 && ' · '}<a href={l.url} rel="nofollow noopener" target="_blank">{a.length > 1 ? l.site : hostLabel(l.url)}</a></>)}</dd></>}
     {dealerLinks.length > 0 && <><dt class="muted">Dealer page</dt><dd>{dealerLinks.map((l, i) => <>{i > 0 && ' · '}<a href={l.url} rel="nofollow noopener" target="_blank">{hostLabel(l.url)}</a></>)}</dd></>}
     {files.map(([label, ds]) => <><dt>{label}</dt><dd>{ds.map((d, i) => <>{i > 0 && ' · '}<a href={d.page} rel="nofollow">{ds.length > 1 ? d.title.replace(/^.*?: /, '') : hostLabel(d.page!)}</a></>)}</dd></>)}
     <dt>Build</dt><dd>{buildLabel(release.kind, release.power)}{release.sources?.kind && <FactSource field="kind" url={release.sources.kind} />}{powerSource && <span class="muted"> · power from {powerSource.href ? <a href={powerSource.href} title={powerSource.title}>{powerSource.text}</a> : powerSource.text}</span>}</dd>
