@@ -69,11 +69,11 @@ export function specRows(p: Part, skip: string[] = []): SpecRow[] {
     switch (f.type) {
       case 'bool': cells = [{ text: v ? 'yes' : 'no' }]; break;
       case 'range': cells = [{ text: withUnit(rangeText(v), f.unit) }]; break;
-      case 'numbers': cells = [{ text: withUnit((v as number[]).map(num).join(', '), f.unit) }]; break;
+      case 'numbers': cells = [{ text: withUnit(([v].flat() as number[]).map(num).join(', '), f.unit) }]; break;
       case 'dims': cells = [{ text: withUnit((v as number[]).join(' x '), f.unit) }]; break;
       case 'enum': cells = [{ text: enumLabel(f, String(v)), note: f.field === 'mains_plug' && p.mains_plug_basis === 'name' ? 'stated in the part name' : undefined }]; break;
-      case 'enums': cells = [{ text: (v as string[]).map((x) => enumLabel(f, x)).join(', ') }]; break;
-      case 'parts': cells = (v as (string | { part?: string; name?: string; note?: string })[]).map((x) => {
+      case 'enums': cells = [{ text: ([v].flat() as string[]).map((x) => enumLabel(f, x)).join(', ') }]; break;
+      case 'parts': cells = ([v].flat() as (string | { part?: string; name?: string; note?: string })[]).map((x) => {
         // a row { part } or { name } with the maker's note (older data: a bare id or code)
         const row = typeof x === 'string' ? (x.startsWith('part/') ? { part: x } : { name: x }) : x;
         const q = row.part ? db.part.get(row.part) : undefined;
