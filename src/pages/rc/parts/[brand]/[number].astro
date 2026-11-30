@@ -55,9 +55,16 @@ export function getStaticPaths() {
 }
 if (Astro.props.redirect) return Astro.redirect(Astro.props.redirect, 301);
 const part = Astro.props.part!;   // set on every page that is not a redirect
-// the spec table of the part's category (spec_fields); its fields leave the facts list
-const specTable = specRows(part);
-const inSpec = new Set(specTable.map((r) => r.field));
+// the spec table of the part's category (spec_fields): every value of its fields is shown there only, so the facts list
+// keeps what identifies the part and the facts the category's spec does not hold (`out`: the field is not in the table)
+// a servo's torque and speed per voltage table holds its torque, speed and voltage: no rows for them here
+const PER_VOLTAGE = ['torque_kgcm', 'speed_s', 'voltage'];
+const perVoltage = part.category === 'servo' && (part.performance ?? []).length > 0;
+const specTable = specRows(part, perVoltage ? PER_VOLTAGE : []);
+const inSpec = new Set([...specTable.map((r) => r.field), ...(perVoltage ? PER_VOLTAGE : [])]);
+const out = (field: string) => !inSpec.has(field);
+const rec = part as unknown as Record<string, unknown>;
+const has = (field: string) => out(field) && rec[field] !== undefined && rec[field] !== null && rec[field] !== '';
 const brand = db.brand.get(part.brand);
 const uses = [...(db.usesByPart.get(part.id) ?? [])].sort((a, b) => byReleaseDate(a.release, b.release));
 // every kit this part belongs to: through a release's contents or the brand's fitment lists
@@ -108,8 +115,8 @@ const onColours = range.length > 0 && !!part.range?.endsWith('-colours');
 // the default icon takes the part's one colour (paints have their own swatch)
 const tint = part.category !== 'paint' ? iconTint(part.color) : undefined;
 // a nitro or gas engine: class, displacement, bore x stroke, fuel
-const engine = part.category === 'engine-fuel' ? [part.engine_class && `${part.engine_class} class`, part.displacement_cc && `${part.displacement_cc} cc`,
-  part.bore_mm && part.stroke_mm ? `bore x stroke ${part.bore_mm} x ${part.stroke_mm} mm` : part.bore_mm && `bore ${part.bore_mm} mm`, part.fuel].filter(Boolean).join(', ') : '';
+const engine = part.category === 'engine-fuel' ? [has('engine_class') && `${part.engine_class} class`, has('displacement_cc') && `${part.displacement_cc} cc`,
+  has('bore_mm') && has('stroke_mm') ? `bore x stroke ${part.bore_mm} x ${part.stroke_mm} mm` : has('bore_mm') && `bore ${part.bore_mm} mm`, has('fuel') && part.fuel].filter(Boolean).join(', ') : '';
 const chip = paintChip(part, 120);
 const isWheel = part.category === 'tire' || part.category === 'wheel';
 const PROGRAMMING: Record<string, string> = { card: 'program card', box: 'program box', app: 'phone app', bluetooth: 'Bluetooth', wifi: 'Wi-Fi', buttons: 'buttons', transmitter: 'transmitter' };
@@ -204,8 +211,8 @@ const indexFilters = [part.category && `category:${catName(part.category)}`, par
     {part.pack_qty && <><dt>Pack</dt><dd>{part.pack_qty} pcs{(part.pack_qty_basis === 'photo' || part.pack_qty_basis === 'photos') && <span class="muted"> (counted on the maker's photo{part.pack_qty_basis === 'photos' ? 's' : ''})</span>}</dd></>}
     {part.gtin && <><dt>{gtinLabel(part.gtin)}</dt><dd><Icon name="barcode" /> {part.gtin}</dd></>}
     {part.former_names && part.former_names.length > 0 && <><dt>Formerly listed as</dt><dd>{part.former_names.slice(0, 2).join('; ')}{part.former_names.length > 2 && <>{' '}<details class="morefmt"><summary>+{part.former_names.length - 2} more</summary>{part.former_names.slice(2).join('; ')}</details></>}</dd></>}
-    {part.material && <><dt>Material</dt><dd>{part.material === 'carbon' ? 'carbon fibre' : part.material}{part.material_grade && ` ${part.material_grade}`}{part.strength_class && ` ${part.strength_class}`}{part.finish && `, ${part.finish}`}</dd></>}
-    {!part.material && part.finish && part.category !== 'paint' && <><dt>Finish</dt><dd>{part.finish}</dd></>}
+    {has('material') && <><dt>Material</dt><dd>{part.material === 'carbon' ? 'carbon fibre' : part.material}{part.material_grade && ` ${part.material_grade}`}{part.strength_class && ` ${part.strength_class}`}{part.finish && `, ${part.finish}`}</dd></>}
+    {!has('material') && part.finish && part.category !== 'paint' && <><dt>Finish</dt><dd>{part.finish}</dd></>}
     {part.thread_type && !specFact.threadInFacts && <><dt>Thread</dt><dd>{part.thread_type}</dd></>}
     {part.seal && <><dt>Seal</dt><dd>{({ open: 'open', metal: 'metal shields (ZZ)', rubber: 'rubber seals (2RS)', 'rubber-metal': 'rubber and metal' } as Record<string, string>)[part.seal] ?? part.seal}</dd></>}
     {part.lubricant && <><dt>Lubricant</dt><dd>{part.lubricant}</dd></>}
@@ -221,56 +228,56 @@ const indexFilters = [part.category && `category:${catName(part.category)}`, par
     {isWheel && wheelFacts.length > 0 && <><dt>{part.category === 'tire' ? 'Tire' : 'Wheel'}</dt><dd>{wheelFacts.map((f, i) => <>{i > 0 && ', '}{typeof f === 'string' ? f : <><Fragment set:html={f.dot} />{f.text}</>}</>)}</dd></>}
     {!isWheel && part.category !== 'paint' && part.color && <><dt>Colour</dt><dd><Fragment set:html={colourDot(part.color)} />{part.color}</dd></>}
     {part.teeth && <><dt>Gear</dt><dd>{part.teeth}T{part.pitch_dp ? `, ${part.pitch_dp} pitch` : part.module ? `, module ${part.module}` : ''}</dd></>}
-    {part.bore_mm && !engine && <><dt>Bore</dt><dd>{part.bore_mm} mm</dd></>}
+    {has('bore_mm') && part.category !== 'engine-fuel' && <><dt>Bore</dt><dd>{part.bore_mm} mm</dd></>}
     {engine && <><dt>Engine</dt><dd>{engine}</dd></>}
-    {part.output_hp && <><dt>Output</dt><dd>{part.output_hp} hp{part.output_rpm && ` at ${part.output_rpm.toLocaleString('en')} rpm`}</dd></>}
-    {part.rpm_range && <><dt>Practical rpm</dt><dd>{part.rpm_range.map((r) => r.toLocaleString('en')).join(' - ')} rpm</dd></>}
-    {part.capacity_mah && <><dt>Battery</dt><dd>{part.chemistry?.toUpperCase()} {part.cells}S {part.capacity_mah} mAh{part.c_rating && ` ${part.c_rating}C`}{part.case && `, ${part.case} case`}</dd></>}
+    {has('output_hp') && <><dt>Output</dt><dd>{part.output_hp} hp{has('output_rpm') && ` at ${part.output_rpm!.toLocaleString('en')} rpm`}</dd></>}
+    {part.rpm_range && out('rpm_range') && <><dt>Practical rpm</dt><dd>{part.rpm_range.map((r) => r.toLocaleString('en')).join(' - ')} rpm</dd></>}
+    {has('capacity_mah') && <><dt>Battery</dt><dd>{[has('chemistry') && part.chemistry!.toUpperCase(), has('cells') && `${part.cells}S`, `${part.capacity_mah} mAh`, has('c_rating') && `${part.c_rating}C`].filter(Boolean).join(' ')}{has('case') && `, ${part.case} case`}</dd></>}
     {part.radio_unit && <><dt>Radio</dt><dd>{radioUnitLabel[part.radio_unit] ?? part.radio_unit}</dd></>}
-    {part.dimensions_mm && !inSpec.has('dimensions_mm') && <><dt>{figureLabel(part, 'size')}</dt><dd>{part.dimensions_mm.join(' x ')} mm</dd></>}
-    {part.weight_g && !inSpec.has('weight_g') && <><dt>{figureLabel(part, 'weight')}</dt><dd>{part.weight_g} g</dd></>}
+    {part.dimensions_mm && out('dimensions_mm') && <><dt>{figureLabel(part, 'size')}</dt><dd>{part.dimensions_mm.join(' x ')} mm</dd></>}
+    {has('weight_g') && <><dt>{figureLabel(part, 'weight')}</dt><dd>{part.weight_g} g</dd></>}
     {part.category === 'wire' && gauges(part).length > 0 && <><dt>Wire gauge</dt><dd>{gauges(part).map((n, i) => <>{i > 0 && ' and '}{gaugeLink(n) ? <a href={gaugeLink(n)}>{n} AWG</a> : `${n} AWG`}</>)}</dd></>}
     {part.category === 'wire' && part.insulation && <><dt>Insulation</dt><dd>{INSULATION[part.insulation] ?? part.insulation}</dd></>}
     {part.category === 'wire' && part.strands && <><dt>Strands</dt><dd>{part.strands}</dd></>}
-    {part.category === 'wire' && part.length_mm && <><dt>Length</dt><dd>{mmText(part.length_mm)}</dd></>}
+    {part.category === 'wire' && part.length_mm && out('length_mm') && <><dt>Length</dt><dd>{mmText(part.length_mm)}</dd></>}
     {part.category === 'wire' && part.diameter_mm !== undefined && <><dt>Diameter</dt><dd>{[part.diameter_mm].flat().join(', ')} mm</dd></>}
     {part.category === 'wire' && part.shrink_ratio && <><dt>Shrink ratio</dt><dd>{part.shrink_ratio}:1</dd></>}
     {part.category === 'wire' && shrinksTo(part) && <><dt>Shrinks to</dt><dd>{shrinksTo(part)!.join(', ')} mm</dd></>}
     {part.category === 'wire' && part.flat_width_mm && <><dt>Flat width</dt><dd>{part.flat_width_mm} mm</dd></>}
-    {part.connector && <><dt>{part.category === 'battery' ? 'Main plug' : part.category === 'esc' ? 'Battery plug' : 'Plug'}</dt><dd>{plugLinks(part.connector).map((l, j) => <>{j > 0 && '/'}{l.spec ? <a href={url.spec(l.spec)}>{l.text}</a> : l.text}</>)}</dd></>}
-    {part.motor_connector && <><dt>Motor plug</dt><dd>{plugLinks(part.motor_connector).map((l, j) => <>{j > 0 && '/'}{l.spec ? <a href={url.spec(l.spec)}>{l.text}</a> : l.text}</>)}</dd></>}
-    {part.receiver_connector && <><dt>Receiver plug</dt><dd>{plugLinks(part.receiver_connector).map((l, j) => <>{j > 0 && '/'}{l.spec ? <a href={url.spec(l.spec)}>{l.text}</a> : l.text}</>)}</dd></>}
-    {balanceSpecId(part) && <><dt>Balance plug</dt><dd><a href={url.spec(balanceSpecId(part)!)}>{part.balance_connector} {part.cells! + 1}-pin</a>{part.balance_connector_basis === 'convention' && <> <span class="muted">usual for LiPo packs; not stated by the maker</span></>}</dd></>}
+    {part.connector && out('connector') && <><dt>{part.category === 'battery' ? 'Main plug' : part.category === 'esc' ? 'Battery plug' : 'Plug'}</dt><dd>{plugLinks(part.connector).map((l, j) => <>{j > 0 && '/'}{l.spec ? <a href={url.spec(l.spec)}>{l.text}</a> : l.text}</>)}</dd></>}
+    {has('motor_connector') && <><dt>Motor plug</dt><dd>{plugLinks(part.motor_connector!).map((l, j) => <>{j > 0 && '/'}{l.spec ? <a href={url.spec(l.spec)}>{l.text}</a> : l.text}</>)}</dd></>}
+    {has('receiver_connector') && <><dt>Receiver plug</dt><dd>{plugLinks(part.receiver_connector!).map((l, j) => <>{j > 0 && '/'}{l.spec ? <a href={url.spec(l.spec)}>{l.text}</a> : l.text}</>)}</dd></>}
+    {balanceSpecId(part) && out('balance_connector') && <><dt>Balance plug</dt><dd><a href={url.spec(balanceSpecId(part)!)}>{part.balance_connector} {part.cells! + 1}-pin</a>{part.balance_connector_basis === 'convention' && <> <span class="muted">usual for LiPo packs; not stated by the maker</span></>}</dd></>}
     {part.connectors && <><dt>Plugs</dt><dd>{part.connectors.map((c, i) => <>{i > 0 && ', '}{plugLinks(c).map((l, j) => <>{j > 0 && '/'}{l.spec ? <a href={url.spec(l.spec)}>{l.text}</a> : l.text}</>)}</>)}</dd></>}
-    {(part.kv || part.turns) && <><dt>Motor</dt><dd title="kV: rpm per volt without load. T: turns of wire per pole, fewer is faster.">{[part.kv && `${part.kv} kV`, part.turns && `${part.turns}T`, part.diameter_mm && part.length_mm && `${part.diameter_mm} x ${part.length_mm} mm`, part.shaft_mm && `${part.shaft_mm} mm shaft`].filter(Boolean).join(', ')}</dd></>}
+    {(has('kv') || has('turns')) && <><dt>Motor</dt><dd title="kV: rpm per volt without load. T: turns of wire per pole, fewer is faster.">{[has('kv') && `${part.kv} kV`, has('turns') && `${part.turns}T`, has('diameter_mm') && has('length_mm') && `${part.diameter_mm} x ${part.length_mm} mm`, has('shaft_mm') && `${part.shaft_mm} mm shaft`].filter(Boolean).join(', ')}</dd></>}
     {part.kv && part.category === 'motor' && <><dt>No-load rpm</dt><dd title="kV x nominal LiPo voltage (3.7 V per cell), without load; under load a motor turns slower.">{noLoad(part.kv, part.lipo_cells).map(([c, v, r]) => `${c}S (${v} V): about ${r.toLocaleString('en-US')} rpm`).join(' · ')}</dd></>}
     {part.motor_can_mm && <><dt>Motor can</dt><dd>{part.motor_can_mm} mm diameter <span class="muted">(clamps on a motor of this size)</span></dd></>}
     {part.mount_holes?.length && <><dt>Mounting holes</dt><dd>{part.mount_holes.map((h) => h.count ? `${h.count} x ${h.thread} on a ${h.circle_mm} mm bolt circle` : `${h.thread} on a ${h.circle_mm} mm bolt circle (number of holes not stated)`).join(', ')}</dd></>}
-    {part.sensored !== undefined && <><dt>{part.category === 'motor' ? 'Sensors' : 'Sensor port'}</dt><dd>{part.category === 'motor' ? (part.sensored ? 'sensored' : 'sensorless') : (part.sensored ? 'yes, runs sensored motors' : 'no, sensorless motors only')}</dd></>}
-    {part.current_a && <><dt>ESC</dt><dd>{part.current_a} A{part.peak_current_a && ` (${part.peak_current_a} A peak)`}</dd></>}
-    {part.charges && <><dt>Charges</dt><dd>{chemistries(part).join(', ')}</dd></>}
-    {part.category === 'charger' && chargerWatts(part) && <><dt>Charge power</dt><dd>{chargerWatts(part)} W{part.power_ac_w === undefined && part.power_dc_w === undefined && <span class="muted"> (input not stated)</span>}</dd></>}
-    {part.charge_current_a !== undefined && <><dt>Charge current</dt><dd>up to {part.charge_current_a} A</dd></>}
-    {part.category === 'charger' && part.channels !== undefined && <><dt>Outputs</dt><dd>{part.channels} {part.channels === 1 ? 'channel' : 'channels'}</dd></>}
-    {part.mains_plug && <><dt>Mains plug</dt><dd>{MAINS[part.mains_plug] ?? part.mains_plug}{part.mains_plug_basis === 'name' && <span class="muted"> (stated in the part name)</span>}</dd></>}
-    {part.ac_input_v && <><dt>AC input</dt><dd>{part.ac_input_v[0] === part.ac_input_v[1] ? part.ac_input_v[0] : part.ac_input_v.join('-')} V</dd></>}
-    {(part.dc_input_v || part.dc_input_connector) && <><dt>DC input</dt><dd>{part.dc_input_v && `${part.dc_input_v.join('-')} V`}{part.dc_input_v && part.dc_input_connector && ', '}{part.dc_input_connector && plugLinks(part.dc_input_connector).map((l, j) => <>{j > 0 && '/'}{l.spec ? <a href={url.spec(l.spec)}>{l.text}</a> : l.text}</>)}</dd></>}
-    {part.output_connector && <><dt>Output plug</dt><dd>{part.output_connector.map((c, i) => <>{i > 0 && ', '}{plugLinks(c).map((l, j) => <>{j > 0 && '/'}{l.spec ? <a href={url.spec(l.spec)}>{l.text}</a> : l.text}</>)}</>)}</dd></>}
-    {part.balance_ports && part.category === 'charger' && <><dt>Balance port</dt><dd>{part.balance_ports.join(', ')}</dd></>}
-    {part.lipo_cells && <><dt>LiPo</dt><dd>{part.lipo_cells[0] === part.lipo_cells[1] ? `${part.lipo_cells[0]}S` : `${part.lipo_cells[0]}-${part.lipo_cells[1]}S`}</dd></>}
-    {part.motor_type && <><dt>Motor type</dt><dd>{part.motor_type === 'both' ? 'brushed and brushless' : part.motor_type}</dd></>}
-    {(part.bec_v !== undefined || part.bec_a !== undefined) && <><dt>BEC</dt><dd>{[part.bec_v !== undefined && `${Array.isArray(part.bec_v) ? part.bec_v.join('/') : part.bec_v} V`, part.bec_a !== undefined && `${part.bec_a} A`].filter(Boolean).join(' at ')}</dd></>}
-    {part.waterproof !== undefined && <><dt>Waterproof</dt><dd>{part.waterproof ? 'yes' : 'no'}</dd></>}
+    {part.sensored !== undefined && out('sensored') && <><dt>{part.category === 'motor' ? 'Sensors' : 'Sensor port'}</dt><dd>{part.category === 'motor' ? (part.sensored ? 'sensored' : 'sensorless') : (part.sensored ? 'yes, runs sensored motors' : 'no, sensorless motors only')}</dd></>}
+    {has('current_a') && <><dt>ESC</dt><dd>{part.current_a} A{has('peak_current_a') && ` (${part.peak_current_a} A peak)`}</dd></>}
+    {has('charges') && <><dt>Charges</dt><dd>{chemistries(part).join(', ')}</dd></>}
+    {part.category === 'charger' && chargerWatts(part) && out('power_w') && out('power_ac_w') && out('power_dc_w') && <><dt>Charge power</dt><dd>{chargerWatts(part)} W{part.power_ac_w === undefined && part.power_dc_w === undefined && <span class="muted"> (input not stated)</span>}</dd></>}
+    {part.charge_current_a !== undefined && out('charge_current_a') && <><dt>Charge current</dt><dd>up to {part.charge_current_a} A</dd></>}
+    {part.category === 'charger' && part.channels !== undefined && out('channels') && <><dt>Outputs</dt><dd>{part.channels} {part.channels === 1 ? 'channel' : 'channels'}</dd></>}
+    {part.mains_plug && out('mains_plug') && <><dt>Mains plug</dt><dd>{MAINS[part.mains_plug] ?? part.mains_plug}{part.mains_plug_basis === 'name' && <span class="muted"> (stated in the part name)</span>}</dd></>}
+    {part.ac_input_v && out('ac_input_v') && <><dt>AC input</dt><dd>{part.ac_input_v[0] === part.ac_input_v[1] ? part.ac_input_v[0] : part.ac_input_v.join('-')} V</dd></>}
+    {(has('dc_input_v') || has('dc_input_connector')) && <><dt>DC input</dt><dd>{has('dc_input_v') && `${part.dc_input_v!.join('-')} V`}{has('dc_input_v') && has('dc_input_connector') && ', '}{has('dc_input_connector') && plugLinks(part.dc_input_connector!).map((l, j) => <>{j > 0 && '/'}{l.spec ? <a href={url.spec(l.spec)}>{l.text}</a> : l.text}</>)}</dd></>}
+    {has('output_connector') && <><dt>Output plug</dt><dd>{part.output_connector!.map((c, i) => <>{i > 0 && ', '}{plugLinks(c).map((l, j) => <>{j > 0 && '/'}{l.spec ? <a href={url.spec(l.spec)}>{l.text}</a> : l.text}</>)}</>)}</dd></>}
+    {has('balance_ports') && part.category === 'charger' && <><dt>Balance port</dt><dd>{part.balance_ports!.join(', ')}</dd></>}
+    {has('lipo_cells') && <><dt>LiPo</dt><dd>{part.lipo_cells![0] === part.lipo_cells![1] ? `${part.lipo_cells![0]}S` : `${part.lipo_cells![0]}-${part.lipo_cells![1]}S`}</dd></>}
+    {has('motor_type') && <><dt>Motor type</dt><dd>{part.motor_type === 'both' ? 'brushed and brushless' : part.motor_type}</dd></>}
+    {(has('bec_v') || has('bec_a')) && <><dt>BEC</dt><dd>{[has('bec_v') && `${Array.isArray(part.bec_v) ? part.bec_v.join('/') : part.bec_v} V`, has('bec_a') && `${part.bec_a} A`].filter(Boolean).join(' at ')}</dd></>}
+    {part.waterproof !== undefined && out('waterproof') && <><dt>Waterproof</dt><dd>{part.waterproof ? 'yes' : 'no'}</dd></>}
     {!!part.scales?.length && <><dt>Scales</dt><dd>{part.scales.join(', ')}</dd></>}
-    {(part.motor_limit_t || part.motor_limit_kv) && <><dt>Motor limit</dt><dd>{[part.motor_limit_t && `${part.motor_limit_t}T`, part.motor_limit_kv && `${part.motor_limit_kv} kV`].filter(Boolean).join(', ')}</dd></>}
-    {part.nimh_cells && <><dt>NiMH</dt><dd>{part.nimh_cells[0] === part.nimh_cells[1] ? `${part.nimh_cells[0]} cells` : `${part.nimh_cells[0]}-${part.nimh_cells[1]} cells`}</dd></>}
-    {part.programming && <><dt>Programming</dt><dd>{part.programming.map((p) => PROGRAMMING[p] ?? p).join(', ')}</dd></>}
-    {part.resistance_mohm && <><dt>Resistance</dt><dd>{part.resistance_mohm} m&Omega;</dd></>}
-    {(part.torque_kgcm || part.speed_s) && <><dt>Servo</dt><dd>{[part.torque_kgcm && `${part.torque_kgcm} kg·cm`, part.speed_s && `${part.speed_s} s/60°`].filter(Boolean).join(', ')}{part.voltage && ` at ${part.voltage} V`}{part.motor && `, ${part.motor}`}{part.gear_material && `, ${part.gear_material} gears`}{perfRows.length > 1 && <> · <a href="#performance">at each voltage</a></>}</dd></>}
-    {(part.bearings || part.bearing_kind) && <><dt>Bearings</dt><dd>{`${part.bearings ?? ''}${part.bearing_kind ? ` ${part.bearing_kind}` : ''} bearings`.trim()}</dd></>}
-    {part.dead_band_us && <><dt>Dead band</dt><dd>{part.dead_band_us} µs</dd></>}
-    {part.frequency_hz && <><dt>PWM frequency</dt><dd>{Array.isArray(part.frequency_hz) ? `${part.frequency_hz[0]} to ${part.frequency_hz[1]} Hz` : `${part.frequency_hz} Hz`}</dd></>}
-    {part.channels && !inSpec.has('channels') && <><dt>Channels</dt><dd>{part.channels}</dd></>}
+    {(has('motor_limit_t') || part.motor_limit_kv) && <><dt>Motor limit</dt><dd>{[has('motor_limit_t') && `${part.motor_limit_t}T`, part.motor_limit_kv && `${part.motor_limit_kv} kV`].filter(Boolean).join(', ')}</dd></>}
+    {has('nimh_cells') && <><dt>NiMH</dt><dd>{part.nimh_cells![0] === part.nimh_cells![1] ? `${part.nimh_cells![0]} cells` : `${part.nimh_cells![0]}-${part.nimh_cells![1]} cells`}</dd></>}
+    {has('programming') && <><dt>Programming</dt><dd>{part.programming!.map((p) => PROGRAMMING[p] ?? p).join(', ')}</dd></>}
+    {has('resistance_mohm') && <><dt>Resistance</dt><dd>{part.resistance_mohm} m&Omega;</dd></>}
+    {(has('torque_kgcm') || has('speed_s')) && <><dt>Servo</dt><dd>{[has('torque_kgcm') && `${part.torque_kgcm} kg·cm`, has('speed_s') && `${part.speed_s} s/60°`].filter(Boolean).join(', ')}{has('voltage') && ` at ${part.voltage} V`}{has('motor') && `, ${part.motor}`}{has('gear_material') && `, ${part.gear_material} gears`}{perfRows.length > 1 && <> · <a href="#performance">at each voltage</a></>}</dd></>}
+    {(has('bearings') || has('bearing_kind')) && <><dt>Bearings</dt><dd>{`${has('bearings') ? part.bearings : ''}${has('bearing_kind') ? ` ${part.bearing_kind}` : ''} bearings`.trim()}</dd></>}
+    {has('dead_band_us') && <><dt>Dead band</dt><dd>{part.dead_band_us} µs</dd></>}
+    {has('frequency_hz') && <><dt>PWM frequency</dt><dd>{Array.isArray(part.frequency_hz) ? `${part.frequency_hz[0]} to ${part.frequency_hz[1]} Hz` : `${part.frequency_hz} Hz`}</dd></>}
+    {has('channels') && <><dt>Channels</dt><dd>{part.channels}</dd></>}
     {(part.protocol || protocolSpecs(part).length > 0) && !inSpec.has('protocol') && <><dt>Protocol</dt><dd>{protocolSpecs(part).length > 0 ? protocolSpecs(part).map((s, i) => <>{i > 0 && ', '}<a href={url.spec(s.id)}>{s.name}</a></>) : part.protocol}{protocolSpecs(part).length > 1 && <span class="muted"> (modes it lists)</span>}</dd></>}
     {part.applies_to && <><dt>Listed for</dt><dd>{part.applies_to}</dd></>}
     {specFact.facts.length > 0 && <><dt>Spec</dt><dd>{specFact.specs.map((s, i) => <>{i > 0 && ', '}<a href={url.spec(s.id)}>{s.name ?? s.id}</a></>)}</dd><FactRows rows={specFact.facts} /></>}
@@ -282,7 +289,7 @@ const indexFilters = [part.category && `category:${catName(part.category)}`, par
     : !drawing && part.category && <span class={tint ? 'typeicon tinted' : 'typeicon'} title={catName(part.category)} style={tint ? `--tint:${tint.fill}` : undefined} data-dark={tint?.dark ? '' : undefined}><Icon name={partIcon(part)!} size="8rem" /></span>}
   </div>
   {drawing && <PartDimensions drawing={drawing} drawStd={drawStd} part={part} />}
-  <SpecTable rows={specTable} />
+  <SpecTable rows={specTable}>{perVoltage && <p class="muted"><a href="#performance">Torque and speed at each voltage</a></p>}</SpecTable>
   {part.notes && <p class="muted partnotes">{noteParts ? <>{noteParts[0]}<a href={readFrom!.page} rel="nofollow">{noteParts[1]}</a>{noteParts[2]}</> : part.notes}</p>}
   <DoubtNote on={!!dateDoubt(part)} />
   <FanLinks links={part.links} />
