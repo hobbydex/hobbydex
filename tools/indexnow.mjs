@@ -3,9 +3,11 @@
 //
 //   node tools/indexnow.mjs plan --dist dist --previous <url|file> --out indexnow-plan.json
 //     hashes every page in the built sitemaps (own content only), compares with the manifest of the live
-//     site and writes the URLs to submit (at most 2000 a day), plus dist/indexnow-manifest.json.gz for next time
+//     site and writes the URLs to submit (at most 400 a deploy and 2000 a day, so a day's changes go
+//     out over its deploys), plus dist/indexnow-manifest.json.gz for next time
 //   node tools/indexnow.mjs submit --plan indexnow-plan.json [--dry-run]
-//     posts the planned URLs to api.indexnow.org in batches (--dry-run only prints them)
+//     posts the planned URLs to api.indexnow.org in small requests of at most 100 URLs, a few
+//     seconds apart (--dry-run only prints them)
 //
 // The key is the one public/<32 hex>.txt file. Never exits non-zero: IndexNow must not
 // break a deploy.
@@ -21,7 +23,9 @@ const HOST = 'hobbydex.com';
 const ENDPOINT = 'https://api.indexnow.org/indexnow';
 export const MANIFEST = 'indexnow-manifest.json.gz';
 export const DAILY_CAP = 2000; // URLs submitted per UTC day across all deploys; the rest stay pending
-const BATCH = 10000; // the protocol's limit per request
+export const RUN_CAP = 400; // URLs submitted per deploy, so the day's budget is spread over its deploys
+export const BATCH = 100; // URLs per POST: several small requests rather than one big batch
+const PAUSE_MS = 3000; // between two POSTs of one deploy
 
 // the key file: <key>.txt whose content is the key
 export function findKey(dir) {
@@ -95,16 +99,17 @@ export const dayOf = (now) => new Date(now).toISOString().slice(0, 10);
 //
 // Compares the live manifest with the new build. A page is submitted only when its content hash
 // differs from the hash at its last submission (new and removed pages count as changed), so an
-// unchanged page is never resent. At most DAILY_CAP URLs go out per UTC day across all deploys,
+// unchanged page is never resent. At most DAILY_CAP URLs go out per UTC day across all deploys and
+// at most RUN_CAP per deploy,
 // never-submitted pages first (largest HTML first, `sizes` maps path -> bytes), then changed pages,
 // newest change first; the rest stay pending and are reconsidered next run.
 // `previous` is a decoded manifest, null (none yet) or { legacy: true } (version 1, full-page
 // hashes that are not comparable with the new ones: adopted without submitting anything).
-export function plan(previous, current, { now = Date.now(), dailyCap = DAILY_CAP, sizes = {} } = {}) {
+export function plan(previous, current, { now = Date.now(), dailyCap = DAILY_CAP, runCap = RUN_CAP, sizes = {} } = {}) {
   const today = dayOf(now);
   const wrap = (pages, sent, extra) => ({ manifest: { day: today, sent, pages }, ...extra });
   if (!previous) {
-    const submit = seedPaths(current).slice(0, dailyCap);
+    const submit = seedPaths(current).slice(0, Math.min(dailyCap, runCap));
     const pages = {};
     for (const [p, h] of Object.entries(current)) pages[p] = submit.includes(p) ? [h, today, 0] : [null, '', now];
     return wrap(pages, submit.length, { first: true, changed: submit.length, removed: 0, skipped: 0, submit });
@@ -116,7 +121,7 @@ export function plan(previous, current, { now = Date.now(), dailyCap = DAILY_CAP
   }
   const prev = previous.pages;
   const sentToday = previous.day === today ? previous.sent : 0;
-  const budget = Math.max(0, dailyCap - sentToday);
+  const budget = Math.max(0, Math.min(runCap, dailyCap - sentToday));
   // pending: { path, since, never } (never: not submitted yet, so new to the search engines)
   const pending = [];
   for (const [p, h] of Object.entries(current)) {
@@ -146,6 +151,13 @@ export function plan(previous, current, { now = Date.now(), dailyCap = DAILY_CAP
   for (const e of pending.slice(budget)) if (!(e.path in current)) pages[e.path] = [prev[e.path][0], prev[e.path][1], e.since];
   const backlog = pending.filter((e) => e.never).length;
   return wrap(pages, sentToday + submit.length, { first: false, changed: pending.length, backlog, removed, skipped: pending.length - submit.length, submit });
+}
+
+// the planned URLs as POST bodies of at most `size` URLs each
+export function batches(urls, size = BATCH) {
+  const out = [];
+  for (let i = 0; i < urls.length; i += size) out.push(urls.slice(i, i + size));
+  return out;
 }
 
 export function encodeManifest(m) {
@@ -200,19 +212,22 @@ async function cmdPlan(a) {
   writeFileSync(join(dist, MANIFEST), encodeManifest(result.manifest));
   writeFileSync(a.out ?? 'indexnow-plan.json', JSON.stringify({ key, urls: result.submit.map((p) => SITE + p) }));
   const note = result.first ? ' (first run: home and section pages only)' : result.migrated ? ' (manifest format changed: hashes adopted, nothing submitted)' : '';
-  console.log(`IndexNow: ${Object.keys(current).length} pages hashed; pending ${result.changed} (${result.backlog ?? 0} never submitted, ${result.removed} removed), submitted ${result.submit.length}, skipped by the daily cap of ${DAILY_CAP}: ${result.skipped}; sent today ${result.manifest.sent}${note}`);
+  console.log(`IndexNow: ${Object.keys(current).length} pages hashed; pending ${result.changed} (${result.backlog ?? 0} never submitted, ${result.removed} removed), submitted ${result.submit.length}, left pending by the caps (${RUN_CAP} a deploy, ${DAILY_CAP} a day): ${result.skipped}; sent today ${result.manifest.sent}${note}`);
 }
 
 async function cmdSubmit(a) {
   const { key, urls } = JSON.parse(readFileSync(a.plan ?? 'indexnow-plan.json', 'utf8'));
   if (!urls.length) { console.log('IndexNow: nothing to submit'); return; }
-  for (let i = 0; i < urls.length; i += BATCH) {
-    const body = { host: HOST, key, keyLocation: `${SITE}/${key}.txt`, urlList: urls.slice(i, i + BATCH) };
+  const parts = batches(urls);
+  let ok = 0;
+  for (const [i, urlList] of parts.entries()) {
+    const body = { host: HOST, key, keyLocation: `${SITE}/${key}.txt`, urlList };
     if (a['dry-run']) {
       console.log(`IndexNow dry run: would POST ${body.urlList.length} URLs to ${ENDPOINT} (keyLocation ${body.keyLocation})`);
       for (const u of body.urlList) console.log(u);
       continue;
     }
+    if (i > 0) await new Promise((done) => setTimeout(done, PAUSE_MS));
     try {
       const res = await fetch(ENDPOINT, {
         method: 'POST',
@@ -220,11 +235,13 @@ async function cmdSubmit(a) {
         body: JSON.stringify(body),
       });
       const text = (await res.text()).slice(0, 300);
-      console.log(`IndexNow: POST ${body.urlList.length} URLs -> HTTP ${res.status}${text ? ` ${text}` : ''}`);
+      if (res.ok) ok++;
+      console.log(`IndexNow: POST ${i + 1}/${parts.length} with ${urlList.length} URLs -> HTTP ${res.status}${text ? ` ${text}` : ''}`);
     } catch (e) {
-      console.log(`IndexNow: POST ${body.urlList.length} URLs failed: ${e.message}`);
+      console.log(`IndexNow: POST ${i + 1}/${parts.length} with ${urlList.length} URLs failed: ${e.message}`);
     }
   }
+  if (!a['dry-run']) console.log(`IndexNow: ${urls.length} URLs in ${parts.length} POSTs: ${ok} accepted, ${parts.length - ok} failed`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
