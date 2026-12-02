@@ -7,6 +7,9 @@ import '../styles/global.css';
 // headTitle: the <title> text when it differs from `title` (the page's name in the search index)
 interface Props { title: string; headTitle?: string; description?: string; jsonld?: unknown; kind?: string; sub?: string; words?: string; filters?: string[]; icon?: string; crumbs?: Crumb[] }
 const { title, headTitle, description, jsonld, kind, sub, words, filters, icon, crumbs } = Astro.props;
+// hyphenated names also indexed joined ("F-450" as "F450", "GT-R" as "GTR"): makers and shops write them both ways
+const joined = (t?: string) => [...new Set((t ?? '').match(/[A-Za-z0-9]+(?:-[A-Za-z0-9]+)+/g) ?? [])].map((w) => w.replaceAll('-', '')).join(' ');
+const titleJoined = joined(title), wordsJoined = joined(words);
 ---
 <!doctype html>
 <html lang="en" data-color-mode="auto" data-light-theme="light" data-dark-theme="dark">
@@ -58,7 +61,8 @@ const { title, headTitle, description, jsonld, kind, sub, words, filters, icon, 
       {sub && <span data-pagefind-meta={`sub:${sub}`} />}
       {icon && <span data-pagefind-meta={`icon:${icon}`} />}
       {(filters ?? []).map((f) => <span data-pagefind-filter={f} />)}
-      <p>{words}</p>
+      {titleJoined && <span data-pagefind-weight="10">{titleJoined}</span>}
+      <p>{words}{wordsJoined && ` ${wordsJoined}`}</p>
     </div>}
     <footer class="site" data-pagefind-ignore>
       Open parts database.
