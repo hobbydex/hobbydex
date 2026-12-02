@@ -55,8 +55,9 @@ const quoted = (s) => {
 };
 // target resolution: the target must be a live page (a stub that points at a stub would be a chain)
 for (const [from, to] of stubs) {
-  if (!/^\/[^\s?#]*$/.test(to)) errors.push(`${from}: odd target ${to}`);
-  if (!isLive(to)) errors.push(`${from}: target ${to} is not a live page${stubs.has(to) ? ' (it is a redirect itself)' : ''}`);
+  // a target may name a section of its page ("/rc/makes/nissan/#model-180sx"): the page part must be live
+  if (!/^\/[^\s?#]*(?:#[A-Za-z0-9_-]+)?$/.test(to)) errors.push(`${from}: odd target ${to}`);
+  if (!isLive(to.split('#')[0])) errors.push(`${from}: target ${to} is not a live page${stubs.has(to) ? ' (it is a redirect itself)' : ''}`);
 }
 
 // both spellings: "/x/" (the stub) and "/x" (without the slash, which file_server would otherwise send to "/x/" first)

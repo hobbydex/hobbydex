@@ -56,6 +56,24 @@ test('the stub list from the build gives the same map as walking the dist', () =
   }
 });
 
+test('a model address redirects to its section of the make page', () => {
+  const dist = mkdtempSync(join(tmpdir(), 'redirects-'));
+  try {
+    page(join(dist, 'rc/makes/land-rover'), '<!doctype html><title>Land Rover</title>');
+    page(join(dist, 'rc/makes/land-rover/series-ii'), stub('/rc/makes/land-rover/series-ii/', '/rc/makes/land-rover/#model-series'));
+    assert.equal(run(['--dist', dist]).status, 0);
+    const map = readFileSync(join(dist, 'redirects.caddy'), 'utf8');
+    assert.match(map, /^\t"\/rc\/makes\/land-rover\/series-ii\/" "\/rc\/makes\/land-rover\/#model-series"$/m);
+    assert.equal(run(['--dist', dist, '--check']).status, 0);
+    page(join(dist, 'rc/makes/land-rover/series-iii'), stub('/rc/makes/land-rover/series-iii/', '/rc/makes/gone/#model-series'));
+    const r = run(['--dist', dist]);
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /target \/rc\/makes\/gone\/#model-series is not a live page/);
+  } finally {
+    rmSync(dist, { recursive: true, force: true });
+  }
+});
+
 test('a redirect whose target is itself a redirect page fails (no chains)', () => {
   const dist = mkdtempSync(join(tmpdir(), 'redirects-'));
   try {

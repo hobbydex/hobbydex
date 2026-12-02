@@ -8,40 +8,56 @@ import HideDiscontinued from '../../../../components/HideDiscontinued.astro';
 import Icon from '../../../../components/Icon.astro';
 import ReleaseArt from '../../../../components/ReleaseArt.astro';
 import { releaseColour } from '../../../../lib/colourways';
-import { db, url, brandName, yearOf, makeSlug, countryName, wikiUrl, releasesByMake, bodiesByMake, vehicles, partLabel, type Release, type Part , yearDoubt, hasDate } from '../../../../lib/data';
+import { db, url, brandName, yearOf, makeSlug, countryName, wikiUrl, releasesByMake, bodiesByMake, modelFamily, familyAnchor, partLabel, type Release, type Part , yearDoubt, hasDate } from '../../../../lib/data';
 export function getStaticPaths() {
   return [...new Set([...releasesByMake.keys(), ...bodiesByMake.keys()])].map((make) => ({ params: { make: makeSlug(make) }, props: { make } }));
 }
 const { make } = Astro.props;
-const makeVehicles = vehicles.filter((v) => v.make === make);   // the make's real vehicles, each on its own page
 const releases = releasesByMake.get(make) ?? [], bodies = bodiesByMake.get(make) ?? [], info = db.makeByName.get(make);
-// one section per model family, the model's first word ("911 GT3 RS" and "911 Carrera RSR" are both 911s) or its
-// first two for a two-word name ("Land Cruiser 40"); families in natural order ("911" before "934"); in a family,
-// releases by RC brand, then year, with the model as the maker names it
-const TWO_WORDS = new Set(['land cruiser', 'fj cruiser', 'range rover', 'lancer evolution', 'el camino', 'bel air', 'karmann ghia', 'sprinter trueno',
-  'monte carlo', 'caprice classic', 'corolla levin', 'mark ii', 'mark x', 'type 2', 'series ii', 'series iia', 'series iii', 'sport quattro', 'giulia sprint',
-  'gr supra', 'gr yaris', 'gr corolla', 'power wagon', 'round hood', 'round-hood', 'round-nose', 'round-nosed', 'round-bonnet']);
-const family = (model: string) => { const w = model.split(' '); return w.length > 1 && TWO_WORDS.has(`${w[0]} ${w[1]}`.toLowerCase()) ? `${w[0]} ${w[1]}` : w[0]; };
+// one section per model family (lib/data.ts modelFamily: "911 GT3 RS" and "911 Carrera RSR" are both 911s); families in
+// natural order ("911" before "934"); in a family, releases by RC brand, then year, with the model as the maker names it.
+// The links at the top go to the sections; the former model pages answer 301 to them.
+const family = modelFamily;
 const famKey = (m: string) => family(m).toLowerCase();
 const models = [...new Map([...releases, ...bodies].map((x) => [famKey(x.depicts!.model), family(x.depicts!.model)])).values()]
   .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
-const anchor = (m: string) => 'model-' + m.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const anchor = familyAnchor;
+// a section's facts from our data: its Wikipedia article (the one most of its releases link), and how many releases
+// at which scales by which RC brands, and the body shells
+const words = (xs: string[]) => xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`;
+const most = (xs: string[]) => { const c = new Map<string, number>(); for (const x of xs) c.set(x, (c.get(x) ?? 0) + 1); return [...c].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0]; };
+const scaleKey = (s: string) => { const m = s.match(/^1[/:](\d+(?:\.\d+)?)$/); return m ? Number(m[1]) : Infinity; };
+const summary = (rs: Release[], bs: Part[]) => {
+  const scales = [...new Set(rs.map((r) => r.scale ?? db.kit.get(r.kit)?.scale).filter((s): s is string => !!s))].sort((a, b) => scaleKey(a) - scaleKey(b));
+  const brands = [...new Set([...rs, ...bs].map((x) => brandName(x.brand)))].sort((a, b) => a.localeCompare(b));
+  const parts: string[] = [];
+  if (rs.length) parts.push(`${rs.length} RC ${rs.length === 1 ? 'release' : 'releases'}${scales.length ? ` at ${words(scales)}` : ''}`);
+  if (bs.length) parts.push(`${bs.length} body ${bs.length === 1 ? 'shell' : 'shells'}`);
+  return `${words(parts)}, by ${words(brands)}.`;
+};
 // by brand; within a brand, current before discontinued, then by year (or by part label)
 const byBrandYear = (a: Release, b: Release) => brandName(a.brand).localeCompare(brandName(b.brand)) || (a.status === 'discontinued' ? 1 : 0) - (b.status === 'discontinued' ? 1 : 0) || yearOf(a) - yearOf(b) || a.name.localeCompare(b.name);
 const byBrandNo = (a: Part, b: Part) => brandName(a.brand).localeCompare(brandName(b.brand)) || (a.status === 'discontinued' ? 1 : 0) - (b.status === 'discontinued' ? 1 : 0) || partLabel(a).localeCompare(partLabel(b), undefined, { numeric: true });
 const hasDisc = [...releases, ...bodies].some((x) => x.status === 'discontinued');
 const vyear = (x: { depicts?: { year?: number } }) => x.depicts?.year ?? '';
+const sections = models.map((m) => {
+  const rs = releases.filter((r) => famKey(r.depicts!.model) === m.toLowerCase()).sort(byBrandYear);
+  const bs = bodies.filter((p) => famKey(p.depicts!.model) === m.toLowerCase()).sort(byBrandNo);
+  const wiki = most(rs.map((r) => r.depicts!.wikipedia).filter((w): w is string => !!w));
+  return { m, rs, bs, wiki, summary: summary(rs, bs) };
+});
 import SeenNote from '../../../../components/SeenNote.astro';
 ---
-<Base title={`${make} RC cars`} description={`${make} RC replicas: ${releases.length} ${releases.length === 1 ? 'release' : 'releases'}${bodies.length ? ` and ${bodies.length} body shells` : ''}, by model.${info ? ` ${info.notes}` : ''}`} kind="make" words={[make, info?.notes, ...models, ...makeVehicles.map((v) => v.model)].filter(Boolean).join(' ')} crumbs={[{ name: 'Hobbydex', href: '/' }, { name: 'RC cars', href: '/rc/' }, { name: 'Car makes', href: '/rc/makes/' }, { name: make }]}>
+<Base title={`${make} RC cars`} description={`${make} RC replicas: ${releases.length} ${releases.length === 1 ? 'release' : 'releases'}${bodies.length ? ` and ${bodies.length} body shells` : ''}, by model.${info ? ` ${info.notes}` : ''}`} kind="make" words={[make, info?.notes, ...models, ...new Set([...releases, ...bodies].map((x) => x.depicts!.model))].filter(Boolean).join(' ')} crumbs={[{ name: 'Hobbydex', href: '/' }, { name: 'RC cars', href: '/rc/' }, { name: 'Car makes', href: '/rc/makes/' }, { name: make }]}>
   <h1>{make} <span class="muted">({releases.length} {releases.length === 1 ? 'release' : 'releases'})</span></h1>
   {info && <dl class="facts"><dt>Country</dt><dd>{countryName(info.country)}</dd>{info.wikipedia && <><dt>Wikipedia</dt><dd><a href={wikiUrl(info.wikipedia)} rel="noopener" target="_blank">Wikipedia</a></dd></>}</dl>}
   {info && <p>{info.notes}</p>}
   <p class="muted">{make} is a trademark of its owner; no logos are shown.</p>
-  {makeVehicles.length > 0 && <p class="toc" data-pagefind-ignore>{makeVehicles.map((v, i) => <>{i > 0 && ' · '}<a href={v.href}>{v.model}</a> <span class="muted">({v.releases.length + v.bodies.length})</span></>)}</p>}
+  {sections.length > 1 && <p class="toc" data-pagefind-ignore>{sections.map((x, i) => <>{i > 0 && ' · '}<a href={`#${anchor(x.m)}`}>{x.m}</a> <span class="muted">({x.rs.length + x.bs.length})</span></>)}</p>}
   {hasDisc && <HideDiscontinued />}
-  {models.map((m) => { const rs = releases.filter((r) => famKey(r.depicts!.model) === m.toLowerCase()).sort(byBrandYear); const bs = bodies.filter((p) => famKey(p.depicts!.model) === m.toLowerCase()).sort(byBrandNo); return <section>
+  {sections.map(({ m, rs, bs, wiki, summary }) => <section>
     <h2 id={anchor(m)}>{make} {m} <span class="muted">({rs.length + bs.length})</span></h2>
+    <p class="model-facts">{summary}{wiki && <> <a href={wikiUrl(wiki)} rel="noopener" target="_blank">Wikipedia: {wiki}</a></>}</p>
     {rs.length > 0 && <>
       <table class="releases">
       <tr><th>Release</th><th>Model</th><th>Brand</th><th class="num">Vehicle year</th><th class="num">Released</th></tr>
@@ -65,9 +81,10 @@ import SeenNote from '../../../../components/SeenNote.astro';
       </tr>; })}
       </table>
   <SeenNote rows={rs} /></>}
-  </section>; })}
+  </section>)}
   <style>
     .toc { line-height: 1.8; }
+    .model-facts { margin: 0 0 0.75em; }
     table.bodies { margin-top: 0.75em; }
     /* phones: the labelled cells wrap as whole boxes, five of them do not fit one line */
     @media (max-width: 600px) { table.releases td[data-label]:not(:empty) { display: inline-block; white-space: normal; } }

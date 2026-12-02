@@ -128,9 +128,7 @@ export function lastmodFor(pathname: string): string | undefined {
     case 'makes': {
       if (!a) return newest(maxOf(db.makes ?? []), ...byMake.values());
       const make = (db.makes ?? []).find((m) => makeSlug(m.name) === a);
-      if (!b) return newest(at(make), byMake.get(a));
-      const v = vehicles.find((x) => x.make && makeSlug(x.make) === a && x.slug === b);
-      return v && newest(maxOf(v.releases), maxOf(v.bodies));
+      return newest(at(make), byMake.get(a));   // a model address is a redirect to its make page's section
     }
     case 'vehicles': {
       const v = vehicles.find((x) => !x.make && x.slug === a);
