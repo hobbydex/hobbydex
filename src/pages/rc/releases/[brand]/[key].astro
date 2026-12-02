@@ -1,6 +1,7 @@
 ---
 import { rebrandLabel, rebrandSource } from '../../../../lib/rebrand';
-import { buildLabel } from '../../../../lib/build';
+import { buildLabel, BUILD_LABELS, powerLabel } from '../../../../lib/build';
+import { sentences, count } from '../../../../lib/descriptions';
 import { colourDot } from '../../../../lib/colourDot';
 import ReleaseArt from '../../../../components/ReleaseArt.astro';
 import { paintChip } from '../../../../lib/paintSwatch';
@@ -150,8 +151,23 @@ const figures = figuresOf(release.dimensions, kit.dimensions);
 // bodies listed as fitting this release's platform are on the platform page; here they are counted, not listed again
 const fitBodies = new Set((db.fitsByKit.get(kit.id) ?? []).filter((x) => x.part.category === 'body').map((x) => x.part.id));
 const indexFilters = [release.status === 'discontinued' && 'status:discontinued', release.depicts?.make && `make:${release.depicts.make}`].filter((x): x is string => !!x);
+// meta description: what the car is (scale, drive, type, build, power, platform), then what the page lists
+const descBuild = [powerLabel(release.power), release.kind === 'kit' ? 'kit' : release.kind === 'roller' ? 'rolling chassis' : release.kind && (BUILD_LABELS[release.kind] ?? release.kind)].filter(Boolean).join(' ');
+const descCar = [[release.scale ?? kit.scale, driveLabel(kit.drive), shownCat && (kitTypeOne[shownCat] ?? shownCat)].filter(Boolean).join(' '), descBuild].filter(Boolean).join(', ');
+const descPlatform = !kit.placeholder && !release.name.toLowerCase().includes(kit.name.toLowerCase()) ? `on the ${brandName(kit.brand)} ${kit.name} platform` : '';
+const descOptions = section('option').length;
+const descManuals = docs.filter((d) => d.kind === 'manual').length;
+const descMates = kit.placeholder ? 0 : (db.releasesByKit.get(kit.id) ?? []).length - 1;
+const metaDescription = sentences([
+  `${brandName(release.brand)} ${release.name}${release.year ? ` (${release.year})` : ''}${descCar ? `: ${descCar}${descPlatform ? ` ${descPlatform}` : ''}` : descPlatform ? `: a release ${descPlatform}` : ''}.`,
+  boxRows.length > 0 ? `${count(boxRows.length, 'part')} in the box${descOptions ? ` and ${count(descOptions, 'option part')}` : ''}, with part numbers.`
+    : rows.length > 0 ? `Parts list of ${count(rows.length, 'part')} with part numbers.` : '',
+  descManuals > 0 && `Build manual${sheets.length ? ' and setup sheets' : ''} linked.`,
+  release.status === 'discontinued' && 'Discontinued.',
+  descMates > 0 && `${count(descMates, 'other release')} on the same platform.`,
+]);
 ---
-<Base title={`${brandName(release.brand)} ${release.name}`} description={`${brandName(release.brand)} ${release.name}${release.year ? ` (${release.year})` : ''}: parts list and options.`} kind="release" sub={release.year ? `${brandName(release.brand)} · ${release.year}` : brandName(release.brand)} words={indexWords} filters={indexFilters} crumbs={[{ name: 'Hobbydex', href: '/' }, { name: 'RC cars', href: '/rc/' }, { name: brandName(release.brand), href: url.brand(release.brand), note: brandGone(release.brand) ? '(brand defunct)' : undefined }, kit.placeholder ? { name: 'Chassis not yet known' } : { name: kit.name, href: url.platform(kit.id) }, { name: release.name }]}>
+<Base title={`${brandName(release.brand)} ${release.name}`} description={metaDescription} kind="release" sub={release.year ? `${brandName(release.brand)} · ${release.year}` : brandName(release.brand)} words={indexWords} filters={indexFilters} crumbs={[{ name: 'Hobbydex', href: '/' }, { name: 'RC cars', href: '/rc/' }, { name: brandName(release.brand), href: url.brand(release.brand), note: brandGone(release.brand) ? '(brand defunct)' : undefined }, kit.placeholder ? { name: 'Chassis not yet known' } : { name: kit.name, href: url.platform(kit.id) }, { name: release.name }]}>
   <p class="pagetype">{release.kind === 'kit' ? 'Kit release' : 'Release'}</p>
   <h1><span>{brandName(release.brand)} {release.name}</span><Discontinued item={release} />{release.color && <Fragment set:html={' ' + colourDot(release.color)} />}</h1>
   {colourItems.length > 0 && <ColourSwitch label="Colours of this release" lead="Also available in" size="small" items={colourItems} />}

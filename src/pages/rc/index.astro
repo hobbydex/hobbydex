@@ -3,7 +3,7 @@ import Base from '../../layouts/Base.astro';
 import HideDiscontinued from '../../components/HideDiscontinued.astro';
 import { db, url } from '../../lib/data';
 ---
-<Base title="RC cars" description="RC car brands, platforms and parts in Hobbydex." crumbs={[{ name: 'Hobbydex', href: '/' }, { name: 'RC cars' }]}>
+<Base title="RC cars" headTitle="RC cars: brands, platforms and parts that fit" description={`RC cars in Hobbydex: ${db.brands.length} brands, ${db.kits.filter((k) => !k.placeholder).length.toLocaleString('en-US')} platforms, ${db.releases.length.toLocaleString('en-US')} kit and RTR releases and ${db.parts.length.toLocaleString('en-US')} parts, with what is in each box and what fits it.`} crumbs={[{ name: 'Hobbydex', href: '/' }, { name: 'RC cars' }]}>
   <h1>RC cars</h1>
   <h2>Browse</h2>
   <ul class="browse">

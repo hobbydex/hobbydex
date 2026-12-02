@@ -7,8 +7,8 @@ import PartTable from '../../../../components/PartTable.astro';
 import { db, brandName, byPartNo, key, url } from '../../../../lib/data';
 import { catName } from '../../../../lib/categories';
 import { byCategory, categories } from '../../../../lib/categoryIndex';
-import { columns } from '../../../../lib/categoryColumns';
-import { describe, count } from '../../../../lib/descriptions';
+import { columns, keyLabels, keyRange } from '../../../../lib/categoryColumns';
+import { describe, count, joinNames, nameList } from '../../../../lib/descriptions';
 import { categoryBrandMoves } from '../../../../lib/emptied-moves';
 export function getStaticPaths() {
   const pages = categories.flatMap((category) => [...byCategory.get(category)!.keys()].map((b) => ({ params: { category, brand: key(b)[0] }, props: { brandId: b } })));
@@ -24,9 +24,25 @@ if (redirect) return Astro.redirect(redirect, 301);
 const { brandId } = Astro.props as { brandId: string };
 const parts = [...byCategory.get(category)!.get(brandId)!].sort(byPartNo);
 const platforms = new Set(parts.flatMap((p) => (p.fits ?? []).map((f) => f.kit))).size;
-const metaDescription = describe(`${brandName(brandId)} ${catName(category).toLowerCase()}`, [count(parts.length, 'part'), platforms > 0 && `${count(platforms, 'platform')} fitted`].filter((x): x is string => !!x));
+// meta description: counts, the span of the first numeric key spec, the platforms most parts fit, its key specs
+const fitCount = new Map<string, number>();
+for (const p of parts) for (const k of new Set((p.fits ?? []).map((f) => f.kit))) fitCount.set(k, (fitCount.get(k) ?? 0) + 1);
+const topPlatforms = [...fitCount].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 3)
+  .map(([k]) => db.kit.get(k)).filter((k) => k !== undefined).map((k) => k.brand === brandId ? k.name : `${brandName(k.brand)} ${k.name}`);
+const descRange = keyRange(category, parts);
+const descKeys = keyLabels(category);
+const descUses = new Set(parts.flatMap((p) => (db.usesByPart.get(p.id) ?? []).map((u) => u.release.id))).size;
+const descGone = parts.filter((p) => p.status === 'discontinued').length;
+const metaDescription = describe(`${brandName(brandId)} ${catName(category).toLowerCase()}`, [count(parts.length, 'RC part'), platforms > 0 && `${count(platforms, 'platform')} fitted`].filter((x): x is string => !!x), [
+  descRange && `${descRange}.`,
+  topPlatforms.length > 0 && nameList('Fits the ', topPlatforms, platforms),
+  descKeys.length > 0 && `Listed with ${joinNames(descKeys)}.`,
+  descUses > 0 && `Listed for ${count(descUses, 'release')}.`,
+  descGone > 0 && `${descGone.toLocaleString('en-US')} of them discontinued.`,
+  nameList(parts.length === 1 ? 'The part: ' : 'Among them: ', parts.slice(0, 3).map((p) => (p.number && p.name !== p.number ? `${p.number} ${p.name}` : p.name)), parts.length),
+]);
 ---
-<Base title={`${brandName(brandId)} ${catName(category).toLowerCase()}`} description={metaDescription} kind="category" words={`${brandName(brandId)} ${catName(category)}`} crumbs={[{ name: 'Hobbydex', href: '/' }, { name: 'RC cars', href: '/rc/' }, { name: 'Categories', href: '/rc/categories/' }, { name: catName(category), href: `/rc/categories/${category}/` }, { name: brandName(brandId) }]}>
+<Base title={`${brandName(brandId)} ${catName(category).toLowerCase()}`} headTitle={`${brandName(brandId)} RC ${catName(category).toLowerCase()}: ${count(parts.length, 'part')}`} description={metaDescription} kind="category" words={`${brandName(brandId)} ${catName(category)}`} crumbs={[{ name: 'Hobbydex', href: '/' }, { name: 'RC cars', href: '/rc/' }, { name: 'Categories', href: '/rc/categories/' }, { name: catName(category), href: `/rc/categories/${category}/` }, { name: brandName(brandId) }]}>
   <h1>{brandName(brandId)} <span class="muted">·</span> {catName(category)}</h1>
   {columns[category] ? <PartTable category={category} parts={parts} showBrand={false} /> :
   <table>

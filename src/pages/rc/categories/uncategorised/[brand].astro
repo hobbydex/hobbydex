@@ -4,7 +4,7 @@ import Base from '../../../../layouts/Base.astro';
 import Discontinued from '../../../../components/Discontinued.astro';
 import { db, brandName, byPartNo, key, url } from '../../../../lib/data';
 import { uncategorised } from '../../../../lib/categoryIndex';
-import { describe, count } from '../../../../lib/descriptions';
+import { describe, count, nameList } from '../../../../lib/descriptions';
 import { categoryBrandMoves } from '../../../../lib/emptied-moves';
 // a brand's parts that have no category yet (a bare number, no name the rules can sort by)
 export function getStaticPaths() {
@@ -18,7 +18,8 @@ export function getStaticPaths() {
 const { brandId, redirect } = Astro.props as { brandId: string; redirect?: string };
 if (redirect) return Astro.redirect(redirect, 301);
 const parts = [...uncategorised.get(brandId)!].sort(byPartNo);
-const metaDescription = describe(`${brandName(brandId)} parts not yet categorised`, [count(parts.length, 'part')]);
+const metaDescription = describe(`${brandName(brandId)} parts not yet categorised`, [count(parts.length, 'part')],
+  [nameList('Among them: ', parts.slice(0, 3).map((p) => (p.number && p.name !== p.number ? `${p.number} ${p.name}` : p.name)), parts.length)]);
 ---
 <Base title={`${brandName(brandId)} not yet categorised`} description={metaDescription} kind="category" words={`${brandName(brandId)} uncategorised parts`} crumbs={[{ name: 'Hobbydex', href: '/' }, { name: 'RC cars', href: '/rc/' }, { name: 'Categories', href: '/rc/categories/' }, { name: brandName(brandId), href: `/rc/brands/${key(brandId)[0]}/` }, { name: 'Not yet categorised' }]}>
   <h1>{brandName(brandId)} <span class="muted">·</span> Not yet categorised</h1>
