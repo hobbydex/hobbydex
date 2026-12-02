@@ -31,13 +31,15 @@ const topPlatforms = [...fitCount].sort((a, b) => b[1] - a[1] || a[0].localeComp
   .map(([k]) => db.kit.get(k)).filter((k) => k !== undefined).map((k) => k.brand === brandId ? k.name : `${brandName(k.brand)} ${k.name}`);
 const descRange = keyRange(category, parts);
 const descKeys = keyLabels(category);
+const descUses = new Set(parts.flatMap((p) => (db.usesByPart.get(p.id) ?? []).map((u) => u.release.id))).size;
 const descGone = parts.filter((p) => p.status === 'discontinued').length;
 const metaDescription = describe(`${brandName(brandId)} ${catName(category).toLowerCase()}`, [count(parts.length, 'RC part'), platforms > 0 && `${count(platforms, 'platform')} fitted`].filter((x): x is string => !!x), [
   descRange && `${descRange}.`,
   topPlatforms.length > 0 && nameList('Fits the ', topPlatforms, platforms),
   descKeys.length > 0 && `Listed with ${joinNames(descKeys)}.`,
+  descUses > 0 && `Listed for ${count(descUses, 'release')}.`,
   descGone > 0 && `${descGone.toLocaleString('en-US')} of them discontinued.`,
-  nameList(parts.length === 1 ? 'The part: ' : 'Among them: ', parts.slice(0, 2).map((p) => (p.number && p.name !== p.number ? `${p.number} ${p.name}` : p.name)), parts.length),
+  nameList(parts.length === 1 ? 'The part: ' : 'Among them: ', parts.slice(0, 3).map((p) => (p.number && p.name !== p.number ? `${p.number} ${p.name}` : p.name)), parts.length),
 ]);
 ---
 <Base title={`${brandName(brandId)} ${catName(category).toLowerCase()}`} headTitle={`${brandName(brandId)} RC ${catName(category).toLowerCase()}: ${count(parts.length, 'part')}`} description={metaDescription} kind="category" words={`${brandName(brandId)} ${catName(category)}`} crumbs={[{ name: 'Hobbydex', href: '/' }, { name: 'RC cars', href: '/rc/' }, { name: 'Categories', href: '/rc/categories/' }, { name: catName(category), href: `/rc/categories/${category}/` }, { name: brandName(brandId) }]}>

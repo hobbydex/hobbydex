@@ -51,7 +51,7 @@ const siteHost = brand.website ? new URL(brand.website).hostname.replace(/^www\.
 const websiteState = brand.website_note?.replace(/, archived copy$/, '');
 const cats = categories.map((c) => [c, byCategory.get(c)!.get(brand.id)?.length ?? 0] as const).filter(([, n]) => n > 0);
 const uncat = uncategorised.get(brand.id) ?? [];
-// meta description and <title>: what the brand has here, its biggest platforms and part categories, its owner
+// meta description: what the brand has here, its biggest platforms and part categories, its owner
 const descKits = kitRows.filter((r) => !r.k.placeholder).sort((a, b) => b.n - a.n || a.k.name.localeCompare(b.k.name));
 const descReleases = kitRows.reduce((n, r) => n + r.n, 0);
 const descCounts = [descKits.length > 0 && count(descKits.length, 'platform'), descReleases > 0 && count(descReleases, 'release'), parts.length > 0 && count(parts.length, 'part')].filter((x): x is string => !!x);
@@ -62,9 +62,8 @@ const metaDescription = sentences([
   owner && owner.name !== brand.name && `Owned by ${owner.name}.`,
   brand.status === 'gone' && 'Brand defunct.',
 ]);
-const headTitle = descReleases > 0 ? `${brand.name} RC platforms, releases and parts` : parts.length > 0 ? `${brand.name}: ${count(parts.length, 'RC part')}` : brand.name;
 ---
-<Base title={brand.name} headTitle={headTitle} description={metaDescription} kind="brand" words={brand.notes} crumbs={[{ name: 'Hobbydex', href: '/' }, { name: 'RC cars', href: '/rc/' }, { name: brand.name }]}>
+<Base title={brand.name} description={metaDescription} kind="brand" words={brand.notes} crumbs={[{ name: 'Hobbydex', href: '/' }, { name: 'RC cars', href: '/rc/' }, { name: brand.name }]}>
   <h1>{brand.name}</h1>
   <dl class="facts">
     {brand.legal_name && <><dt>Legal name</dt><dd>{brand.legal_name}</dd></>}

@@ -36,7 +36,7 @@ const metaDescription = sentences([
   descKeys.length > 0 && `Key specs: ${joinNames(descKeys)}.`,
 ]);
 ---
-<Base title={catName(category)} headTitle={`RC ${catName(category).toLowerCase()}: ${count(countOf(category), 'part')} from ${count(brands.length, 'brand')}`} description={metaDescription} kind="category" words={[catName(category), info?.summary].filter(Boolean).join(' ')} crumbs={[{ name: 'Hobbydex', href: '/' }, { name: 'RC cars', href: '/rc/' }, { name: 'Categories', href: '/rc/categories/' }, { name: catName(category) }]}>
+<Base title={catName(category)} description={metaDescription} kind="category" words={[catName(category), info?.summary].filter(Boolean).join(' ')} crumbs={[{ name: 'Hobbydex', href: '/' }, { name: 'RC cars', href: '/rc/' }, { name: 'Categories', href: '/rc/categories/' }, { name: catName(category) }]}>
   <h1><Icon name={categoryIcon(category)} size="1.4em" /> {catName(category)}</h1>
   {info?.description && <p>{info.description}</p>}
   {category === 'motor' && <details class="muted"><summary>What kV and turns mean</summary>{MOTOR_SPEED_NOTE.map((t) => <p>{t}</p>)}</details>}

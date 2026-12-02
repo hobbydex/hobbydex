@@ -34,6 +34,7 @@ import { bagItems } from '../../../../lib/hardwareBag';
 import { radioUnitLabel, figureLabel } from '../../../../lib/radio';
 import { archiveLinks, hostLabel } from '../../../../lib/docFacts';
 import { describe, count, joinNames, nameList } from '../../../../lib/descriptions';
+import { byCategory } from '../../../../lib/categoryIndex';
 import { partSpecs } from '../../../../lib/partFacts';
 import { partSpecFacts } from '../../../../lib/specFacts';
 import FactRows from '../../../../components/FactRows.astro';
@@ -184,12 +185,15 @@ const fitsPlatforms = new Set((part.fits ?? []).map((f) => f.kit)).size;
 const descFits = [...new Set((part.fits ?? []).map((f) => f.kit))].map((k) => db.kit.get(k)).filter((k) => k !== undefined && !k.placeholder)
   .map((k) => (k!.brand === part.brand ? k!.name : `${brandName(k!.brand)} ${k!.name}`));
 const descUses = [...new Set(uses.map((u) => u.release.name))];
+const descSiblings = part.category ? byCategory.get(part.category)?.get(part.brand)?.length ?? 0 : 0;
 const metaDescription = describe(`${brand?.name} ${numName}`,
   [part.category && lcfirst(catName(part.category)), ...partSpecs(part, bearingIncludes.map((i) => i.spec!.split('/').pop()!), bearingPcs), part.applies_to && `for ${part.applies_to}`].filter((x): x is string => !!x),
   [part.status === 'discontinued' && 'Discontinued.',
     fitsPlatforms > 0 && [...nameList('Fits the ', descFits.slice(0, 3), fitsPlatforms), `Fits ${count(fitsPlatforms, 'platform')}.`],
-    descUses.length > 0 && [...nameList('Listed for the ', descUses.slice(0, 2), descUses.length), `In ${count(descUses.length, 'release')}.`],
-    (part.numbers ?? []).length > 0 && `Also sold as ${joinNames(part.numbers!)}.`]);
+    descSiblings > 1 && `One of ${count(descSiblings, `${brandName(part.brand)} ${catName(part.category!).toLowerCase()} part`)}.`,
+    descUses.length > 0 && [...nameList('Listed for the ', descUses.slice(0, 3), descUses.length), `In ${count(descUses.length, 'release')}.`],
+    (part.numbers ?? []).length > 0 && `Also sold as ${joinNames(part.numbers!)}.`,
+    replacedBy.length > 0 && nameList('Replaced by ', replacedBy.map((r) => partLabel(r)))]);
 const indexFilters = [part.category && `category:${catName(part.category)}`, part.status === 'discontinued' && 'status:discontinued',
   part.depicts?.make && `make:${part.depicts.make}`].filter((x): x is string => !!x);
 ---
