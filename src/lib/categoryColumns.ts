@@ -53,3 +53,22 @@ export function specOf(p: Part): Spec | undefined {
   const link = st && (p.equivalent_to ?? []).find((e) => e.spec.startsWith(`spec/${st}/`));
   return link ? db.spec.get(link.spec) : undefined;
 }
+
+// The span of a category's first numeric key column over some parts, for the meta descriptions:
+// "Capacity 450-16000 mAh". Undefined when no numeric column has two distinct values among them.
+export function keyRange(category: string, parts: Part[]): string | undefined {
+  for (const c of columns[category] ?? []) {
+    if (!c.num || c.field.compare_only) continue;
+    let lo = Infinity, hi = -Infinity;
+    for (const p of parts) {
+      const v = c.get(p, specOf(p));
+      if (typeof v === 'number' && Number.isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+    }
+    if (lo < hi) return `${c.field.label} ${lo}-${hi}${c.field.unit ? ` ${c.field.unit}` : ''}`;
+  }
+  return undefined;
+}
+
+// the labels of a category's key columns shown in its tables ("chemistry, cells, capacity")
+export const keyLabels = (category: string) => [...new Set((columns[category] ?? []).filter((c) => !c.field.compare_only)
+  .map((c) => (/^[A-Z][a-z]/.test(c.field.label) ? c.field.label.toLowerCase() : c.field.label)))];

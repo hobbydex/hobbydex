@@ -60,7 +60,7 @@ const RUN_IN = 1.4, RUN_DX = 521, T0 = RUN_IN;
 const KICK = [-30, -1], KICK_AT = T0 + 2.7;
 const DIRT = [[-44, -8, 2.4], [-52, -16, 1.8], [-58, -5, 2.0], [-66, -22, 1.4], [-74, -11, 1.2], [-82, -26, 0.9], [-40, -2, 1.5]];
 ---
-<Base title="Open hobby parts database" description="Hobbydex: which parts are in my RC car, what fits it, and what is it equivalent to. Open data, no prices, no images of our own.">
+<Base title="Open hobby parts database" headTitle="Open RC car parts database: kits, parts and what fits" description={`Hobbydex: which parts are in my RC car, what fits it, and what is it equivalent to. ${db.parts.length.toLocaleString('en-US')} parts from ${db.brands.length} brands. Open data, no prices, no images of our own.`}>
   <h1 class="sr-only">Hobbydex</h1>
   <section class="home-hero">
     <p class="tagline">The open RC database: what's new, what's inside, what fits.</p>

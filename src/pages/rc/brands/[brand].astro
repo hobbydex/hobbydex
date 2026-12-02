@@ -11,6 +11,7 @@ import ReleaseArt from '../../../components/ReleaseArt.astro';
 import { kitTypeIcon, kitTypeOne, kitTypeLabel, kitTypeOrder } from '../../../lib/kitTypes';
 import { byCategory, categories, uncategorised, uncatSlug } from '../../../lib/categoryIndex';
 import { driveLabel } from '../../../lib/drive';
+import { sentences, count, nameList } from '../../../lib/descriptions';
 import Videos from '../../../components/Videos.astro';
 export function getStaticPaths() {
   return db.brands.map((b) => ({ params: { brand: key(b.id)[0] }, props: { brand: b } }));
@@ -50,8 +51,20 @@ const siteHost = brand.website ? new URL(brand.website).hostname.replace(/^www\.
 const websiteState = brand.website_note?.replace(/, archived copy$/, '');
 const cats = categories.map((c) => [c, byCategory.get(c)!.get(brand.id)?.length ?? 0] as const).filter(([, n]) => n > 0);
 const uncat = uncategorised.get(brand.id) ?? [];
+// meta description and <title>: what the brand has here, its biggest platforms and part categories, its owner
+const descKits = kitRows.filter((r) => !r.k.placeholder).sort((a, b) => b.n - a.n || a.k.name.localeCompare(b.k.name));
+const descReleases = kitRows.reduce((n, r) => n + r.n, 0);
+const descCounts = [descKits.length > 0 && count(descKits.length, 'platform'), descReleases > 0 && count(descReleases, 'release'), parts.length > 0 && count(parts.length, 'part')].filter((x): x is string => !!x);
+const metaDescription = sentences([
+  `${brand.name}${brand.country ? ` (${countryName(brand.country)})` : ''}${descCounts.length ? `: ${descCounts.length > 1 ? `${descCounts.slice(0, -1).join(', ')} and ${descCounts[descCounts.length - 1]}` : descCounts[0]} in Hobbydex` : ' in Hobbydex'}.`,
+  descKits.length > 0 && nameList('Platforms include the ', descKits.slice(0, 3).map((r) => r.k.name), descKits.length),
+  cats.length > 0 && nameList('Most parts: ', [...cats].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([c]) => catName(c).toLowerCase())),
+  owner && owner.name !== brand.name && `Owned by ${owner.name}.`,
+  brand.status === 'gone' && 'Brand defunct.',
+]);
+const headTitle = descReleases > 0 ? `${brand.name} RC platforms, releases and parts` : parts.length > 0 ? `${brand.name}: ${count(parts.length, 'RC part')}` : brand.name;
 ---
-<Base title={brand.name} description={`${brand.name}: platforms and parts in Hobbydex.`} kind="brand" words={brand.notes} crumbs={[{ name: 'Hobbydex', href: '/' }, { name: 'RC cars', href: '/rc/' }, { name: brand.name }]}>
+<Base title={brand.name} headTitle={headTitle} description={metaDescription} kind="brand" words={brand.notes} crumbs={[{ name: 'Hobbydex', href: '/' }, { name: 'RC cars', href: '/rc/' }, { name: brand.name }]}>
   <h1>{brand.name}</h1>
   <dl class="facts">
     {brand.legal_name && <><dt>Legal name</dt><dd>{brand.legal_name}</dd></>}

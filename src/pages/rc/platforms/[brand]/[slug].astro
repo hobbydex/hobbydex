@@ -30,7 +30,7 @@ import '../../../../styles/catgroup.css';
 import { kitTypeIcon, kitTypeOne } from '../../../../lib/kitTypes';
 import { driveLabel } from '../../../../lib/drive';
 import { gearing, type Gearing } from '../../../../lib/gearing';
-import { describe, count } from '../../../../lib/descriptions';
+import { describe, count, nameList } from '../../../../lib/descriptions';
 import { newestDatedParts, realPartDate } from '../../../../lib/latestParts';
 import { figuresOf } from '../../../../lib/dimensions';
 import Dimensions from '../../../../components/Dimensions.astro';
@@ -141,10 +141,15 @@ const indexWords = [brandName(kit.brand), kit.name, kitTypeOne[kit.category ?? '
 // the meta description: its scale, drive and type, the years its releases span, and the parts that fit it
 const years = releases.map((r) => yearOf(r)).filter((y) => y > 0);
 const partCount = new Set(allFits.map((x) => x.part.id)).size;
+const descNames = [...new Set([...current, ...discontinued].map((r) => r.name))];
+const descBodies = new Set(allFits.filter((x) => x.part.category === 'body').map((x) => x.part.id)).size;
 const metaDescription = describe(`${brandName(kit.brand)} ${kit.name}`,
   [[kit.scale, driveLabel(kit.drive), kitTypeOne[kit.category ?? 'car'] ?? kit.category, 'platform'].filter(Boolean).join(' '),
     releases.length > 0 && (years.length ? `${count(releases.length, 'release')} from ${Math.min(...years)} to ${Math.max(...years)}` : count(releases.length, 'release')),
-    partCount > 0 && `${count(partCount, 'part')}`].filter((x): x is string => !!x));
+    partCount > 0 && `${count(partCount, 'part')} that fit`].filter((x): x is string => !!x),
+  [nameList(descNames.length === 1 ? 'Release: the ' : 'Releases include the ', descNames.slice(0, 4), descNames.length),
+    descBodies > 0 && `${count(descBodies, 'body shell')} listed as fitting.`,
+    fileDocs.some((d) => d.kind === 'manual') && 'Build manuals linked.']);
 const indexFilters = kit.drive ? [`drive:${driveLabel(kit.drive)}`] : [];
 // a platform with no release, named only by parts that fit it: the label gives the count of those parts (the parts list below)
 const knownFromParts = releases.length === 0 ? partCount : 0;

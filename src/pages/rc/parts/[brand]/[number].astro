@@ -33,7 +33,7 @@ import PartDimensions from '../../../../components/PartDimensions.astro';
 import { bagItems } from '../../../../lib/hardwareBag';
 import { radioUnitLabel, figureLabel } from '../../../../lib/radio';
 import { archiveLinks, hostLabel } from '../../../../lib/docFacts';
-import { describe, count } from '../../../../lib/descriptions';
+import { describe, count, joinNames, nameList } from '../../../../lib/descriptions';
 import { partSpecs } from '../../../../lib/partFacts';
 import { partSpecFacts } from '../../../../lib/specFacts';
 import FactRows from '../../../../components/FactRows.astro';
@@ -180,9 +180,16 @@ const lcfirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 const bearingIncludes = (part.includes ?? []).filter((i) => i.spec?.startsWith('spec/bearing/'));
 const bearingPcs = part.includes_qty === 'unstated' ? 0 : bearingIncludes.reduce((n, i) => n + (i.qty ?? 1), 0);
 const fitsPlatforms = new Set((part.fits ?? []).map((f) => f.kit)).size;
+// the platforms it fits (own brand by name alone) and the releases that list it, for the meta description
+const descFits = [...new Set((part.fits ?? []).map((f) => f.kit))].map((k) => db.kit.get(k)).filter((k) => k !== undefined && !k.placeholder)
+  .map((k) => (k!.brand === part.brand ? k!.name : `${brandName(k!.brand)} ${k!.name}`));
+const descUses = [...new Set(uses.map((u) => u.release.name))];
 const metaDescription = describe(`${brand?.name} ${numName}`,
   [part.category && lcfirst(catName(part.category)), ...partSpecs(part, bearingIncludes.map((i) => i.spec!.split('/').pop()!), bearingPcs), part.applies_to && `for ${part.applies_to}`].filter((x): x is string => !!x),
-  [part.status === 'discontinued' && 'Discontinued.', fitsPlatforms > 0 && `Fits ${count(fitsPlatforms, 'platform')}.`, uses.length > 0 && `In ${count(uses.length, 'release')}.`].filter((x): x is string => !!x));
+  [part.status === 'discontinued' && 'Discontinued.',
+    fitsPlatforms > 0 && [...nameList('Fits the ', descFits.slice(0, 3), fitsPlatforms), `Fits ${count(fitsPlatforms, 'platform')}.`],
+    descUses.length > 0 && [...nameList('Listed for the ', descUses.slice(0, 2), descUses.length), `In ${count(descUses.length, 'release')}.`],
+    (part.numbers ?? []).length > 0 && `Also sold as ${joinNames(part.numbers!)}.`]);
 const indexFilters = [part.category && `category:${catName(part.category)}`, part.status === 'discontinued' && 'status:discontinued',
   part.depicts?.make && `make:${part.depicts.make}`].filter((x): x is string => !!x);
 ---
