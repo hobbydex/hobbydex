@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { decodeManifest, encodeManifest, pageHash, plan } from '../tools/indexnow.mjs';
+import { BATCH, batches, decodeManifest, encodeManifest, pageHash, plan } from '../tools/indexnow.mjs';
 
 const D1 = Date.UTC(2026, 9, 28, 10);
 const D2 = Date.UTC(2026, 9, 29, 10);
@@ -95,4 +95,28 @@ test('the shared footer date, nav and asset names do not change a page hash', ()
 test('the manifest round-trips through gzip', () => {
   const m = settled(current);
   assert.deepEqual(decodeManifest(encodeManifest(m)), m);
+});
+
+test('one deploy sends at most the run cap; later deploys that day send the rest up to the daily cap', () => {
+  const hashes = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`/rc/p${i}/`, 'h']));
+  const changed = Object.fromEntries(Object.keys(hashes).map((p) => [p, 'H']));
+  const r1 = plan(settled(hashes), changed, { now: D1, dailyCap: 7, runCap: 3 });
+  assert.equal(r1.submit.length, 3);
+  const r2 = plan(r1.manifest, changed, { now: D1 + 3600e3, dailyCap: 7, runCap: 3 });
+  assert.equal(r2.submit.length, 3);
+  const r3 = plan(r2.manifest, changed, { now: D1 + 7200e3, dailyCap: 7, runCap: 3 });
+  assert.equal(r3.submit.length, 1); // the daily cap of 7 is reached
+  assert.equal(r3.manifest.sent, 7);
+  assert.equal(new Set([...r1.submit, ...r2.submit, ...r3.submit]).size, 7);
+  // the first run is held to the run cap too
+  assert.equal(plan(null, current, { now: D1, runCap: 2 }).submit.length, 2);
+});
+
+test('the URLs are posted in small requests', () => {
+  assert.ok(BATCH <= 500);
+  const urls = Array.from({ length: 250 }, (_, i) => `https://hobbydex.com/rc/p${i}/`);
+  const parts = batches(urls, 100);
+  assert.deepEqual(parts.map((b) => b.length), [100, 100, 50]);
+  assert.deepEqual(parts.flat(), urls);
+  assert.deepEqual(batches([], 100), []);
 });
