@@ -29,7 +29,9 @@ const MANY = 12;
 const kitRows = kits.map((k) => {
   const rs = db.releasesByKit.get(k.id) ?? [];
   const ys = rs.map((r) => r.year).filter((y): y is number => !!y);
-  return { k, n: rs.length, from: ys.length ? Math.min(...ys) : undefined, to: ys.length ? Math.max(...ys) : undefined };
+  // the filter also matches the platform's releases: their numbers, names and the real vehicles they depict
+  const words = rs.flatMap((r) => [r.number, r.name, r.depicts?.make, r.depicts?.model]);
+  return { k, n: rs.length, words, from: ys.length ? Math.min(...ys) : undefined, to: ys.length ? Math.max(...ys) : undefined };
 });
 const kitGroups = kitTypeOrder.concat([...new Set(kits.map((k) => k.category ?? 'car'))].filter((c) => !kitTypeOrder.includes(c)))
   .map((t) => [t, kitRows.filter((r) => (r.k.category ?? 'car') === t).sort((a, b) => a.k.name.localeCompare(b.k.name, undefined, { numeric: true }))] as const)
@@ -91,14 +93,14 @@ const metaDescription = sentences([
   </>}
   {kits.length > MANY && <><h2 id="platforms">Platforms <span class="muted">({kits.length})</span></h2>
   <div class="kitfilter" data-pagefind-ignore>
-    <div class="sfield"><Icon name="search" /><input type="search" class="search-box" placeholder={`Filter ${brand.name} platforms by name, scale or drive`} aria-label="Filter platforms" autocomplete="off" /></div>
+    <div class="sfield"><Icon name="search" /><input type="search" class="search-box" placeholder={`Filter ${brand.name} platforms by name, release, vehicle or scale`} aria-label="Filter platforms" autocomplete="off" /></div>
     <p class="muted">By type: {kitGroups.map(([t, rs], i) => <>{i > 0 && ' · '}<a href={`#type-${t}`}><Icon name={kitTypeIcon(t)} /> {kitTypeLabel[t] ?? t}</a> <span class="muted">{rs.length}</span></>)}</p>
   </div>
   {kitGroups.map(([t, rs]) => <section class="kitgroup" id={`type-${t}`}>
     <h3><Icon name={kitTypeIcon(t)} size="1.5rem" /> <a href={`/rc/platforms/types/${t}/`}>{kitTypeLabel[t] ?? t}</a> <span class="muted">({rs.length})</span></h3>
     <table class="releases">
       <thead><tr><th>Platform</th><th>Scale</th><th>Drive</th><th>Power</th><th class="num">Releases</th><th>Years</th></tr></thead>
-      <tbody>{rs.map((r) => <tr data-q={[r.k.name, r.k.scale, r.k.drive, driveLabel(r.k.drive), r.k.power, kitTypeOne[t] ?? t].filter(Boolean).join(' ').toLowerCase()}>
+      <tbody>{rs.map((r) => <tr data-q={[r.k.name, r.k.scale, r.k.drive, driveLabel(r.k.drive), r.k.power, kitTypeOne[t] ?? t, ...new Set(r.words)].filter(Boolean).join(' ').toLowerCase()}>
         <td class="name">{r.k.art ? <ReleaseArt id={r.k.id} category={r.k.category} kitArt={r.k.art} size="1.3em" class="inrow" /> : <Icon name={kitTypeIcon(r.k.category)} label={kitTypeOne[r.k.category ?? 'car'] ?? r.k.category} size="1.3em" />} <a href={url.platform(r.k.id)}>{r.k.name}</a></td><td data-label="Scale">{r.k.scale}</td><td data-label="Drive">{driveLabel(r.k.drive)}</td><td data-label="Power">{r.k.power}</td><td class="num" data-label="Releases">{r.n || ''}</td><td data-label="Years">{years(r)}</td></tr>)}</tbody>
     </table>
   </section>)}
