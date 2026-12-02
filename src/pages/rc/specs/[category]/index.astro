@@ -1,7 +1,7 @@
 ---
 import Base from '../../../../layouts/Base.astro';
 import { url } from '../../../../lib/data';
-import { specLabel, specIntro, specGuide, specColumns, specsByCategory, linkedCount, MOTOR_SPEED_NOTE, BATTERY_NOTE } from '../../../../lib/specs';
+import { specLabel, specIntro, specGuide, specColumns, specsByCategory, linkedCount, specCell, MOTOR_SPEED_NOTE, BATTERY_NOTE } from '../../../../lib/specs';
 import SpecFilter from '../../../../components/SpecFilter.astro';
 export function getStaticPaths() {
   return [...specsByCategory.keys()].filter((c) => c !== 'protocol').map((category) => ({ params: { category } }));
@@ -10,7 +10,7 @@ const { category } = Astro.params;
 const specs = specsByCategory.get(category!)!;
 const title = specLabel[category!] ?? category!;
 const show = specColumns[category!] ?? [];
-const cell = (s: Record<string, unknown>, k: string, unset = '') => typeof s[k] === 'boolean' ? (s[k] ? 'yes' : 'no') : s[k] === undefined ? unset : String(s[k]);
+const cell = specCell;
 const washerNames: [string, string][] = [['under 1 mm', 'shim'], ['1 mm to under 3 mm', 'washer'], ['3 mm and up', 'spacer']];
 ---
 <Base title={`${title}: generic specs`} description={`Every generic ${category} spec in Hobbydex and how many branded parts match it.`} crumbs={[{ name: 'Hobbydex', href: '/' }, { name: 'RC cars', href: '/rc/' }, { name: 'specs', href: '/rc/specs/' }, { name: category }]}>

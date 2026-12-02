@@ -9,6 +9,7 @@
 // head word ("3x8 countersunk") when the bag holds more than one head type of that size. A bag that draws only some
 // of a set's rows says so on its first line ("10 of 18 items drawn"). A bag whose items state no quantity says
 // "quantities not stated" on its first line, or "some quantities not stated" when only some items lack one.
+import { bearingInch } from '../lib/inch';
 import { colourShades } from '../lib/colourDot';
 import { db } from '../lib/data';
 import { hardwareFile, hardwareSvg, metalTone, type BagItem } from '../lib/hardwareBag';
@@ -31,14 +32,14 @@ const shortName = (id: string) => {
   const s = db.spec.get(id) as Record<string, unknown> | undefined;
   if (!s) return id.split('/').pop()!;
   switch (s.category) {
-    case 'bearing': return `${num(s.bore_mm)}x${num(s.outer_mm)}x${num(s.width_mm)}`;
+    case 'bearing': { const inch = bearingInch(s); return inch ? `${inch.join('x')} in` : `${num(s.bore_mm)}x${num(s.outer_mm)}x${num(s.width_mm)}`; }
     case 'nut': return `${num(s.thread)} ${num(s.type)}`;
     case 'washer': return `${num(s.bore_mm)}x${num(s.outer_mm)}x${num(s.thickness_mm)}`;
     case 'eclip': return `${num(s.shaft_mm)} mm e-clip`;
     case 'circlip': return `${num(s.shaft_mm)} mm circlip`;
     case 'o-ring': return `${num(s.inner_mm)}x${num(s.cross_mm)} O-ring`;
     case 'pinion': return s.pitch_dp ? `${num(s.teeth)}T ${num(s.pitch_dp)}dp` : `${num(s.teeth)}T mod ${num(s.module)}`;
-    default: return `${num(s.thread ?? s.diameter_mm)}x${num(s.length_mm)}`;
+    default: return s.length_in !== undefined ? `${num(s.thread)} x ${num(s.length_in)} in` : `${num(s.thread ?? s.diameter_mm)}x${num(s.length_mm)}`;
   }
 };
 const specOf = (id: string) => db.spec.get(id) as Record<string, unknown> | undefined;

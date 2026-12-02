@@ -1,4 +1,5 @@
 import { db, type Spec } from './data';
+import { inchFieldText, screwLength, threadInches } from './inch.ts';
 
 // the line icon of each spec category (public/icons.svg)
 export const specIcon: Record<string, string> = { 'ball-end': 'ball-end', screw: 'screw', nut: 'nut', washer: 'washer-shim', bearing: 'bearing', pin: 'pin', eclip: 'eclip', pinion: 'pinion', 'ring-pinion': 'ring-pinion', oil: 'oil-grease', battery: 'battery', servo: 'servo', motor: 'motor', engine: 'engine-fuel', 'wheel-hex': 'wheel', connector: 'wire', wire: 'wire', protocol: 'radio', circlip: 'circlip', 'o-ring': 'o-ring-seal' };
@@ -6,7 +7,7 @@ export const specLabel: Record<string, string> = { 'ball-end': 'Ball ends', scre
 
 /** Per spec category, the spec's own fields as table columns: [field, header, value shown when the field is unset]. */
 export const specColumns: Record<string, [string, string, string?][]> = {
-  screw: [['thread', 'Thread'], ['length_mm', 'Length mm'], ['head', 'Head'], ['drive', 'Drive'], ['thread_type', 'Type', 'machine']],
+  screw: [['thread', 'Thread'], ['length_mm', 'Length'], ['head', 'Head'], ['drive', 'Drive'], ['thread_type', 'Type', 'machine']],
   bearing: [['bore_mm', 'Bore mm'], ['outer_mm', 'Outer mm'], ['width_mm', 'Width mm'], ['designation', 'Designation'], ['type', 'Type']],
   oil: [['viscosity_cst', 'cSt'], ['base', 'Base']],
   battery: [['chemistry', 'Chemistry'], ['cells', 'Cells'], ['capacity_mah', 'mAh'], ['nominal_v', 'V']],
@@ -24,8 +25,8 @@ export const specColumns: Record<string, [string, string, string?][]> = {
 /** Per category, what each column of the spec table means: [term, explanation], shown under the intro. */
 export const specGuide: Record<string, [string, string][]> = {
   screw: [
-    ['Thread', 'The ISO metric size: M3 is 3 mm across the thread with the standard 0.5 mm pitch. A self-tapping screw named M3 is about the same diameter (ST2.9 in ISO terms) with a coarser, sharper thread.'],
-    ['Length', 'In mm, under the head for pan, button, truss and cap heads, and over the whole screw for countersunk heads, which sit flush. A grub screw is measured end to end.'],
+    ['Thread', 'The ISO metric size: M3 is 3 mm across the thread with the standard 0.5 mm pitch. A self-tapping screw named M3 is about the same diameter (ST2.9 in ISO terms) with a coarser, sharper thread. Inch screws use unified threads: 4-40 is a #4 screw (0.112 in, 2.84 mm across) with 40 threads per inch; UNC is the coarse series, UNF the fine one.'],
+    ['Length', 'In mm for metric screws and in inches for inch screws (1/4 in is 6.35 mm), under the head for pan, button, truss and cap heads, and over the whole screw for countersunk heads, which sit flush. A grub screw is measured end to end.'],
     ['Head', 'Pan: a round head with a flat top, the usual screw in a Tamiya kit. Button: a low dome (ISO 7380). Truss or binding: a wide, low dome that spreads the load on plastic. Cap: a tall cylinder (ISO 4762). Countersunk: a 90 degree cone that sits flush in a chamfered hole. Set or grub: no head at all, driven from the end and used to lock a pinion or hex on a shaft.'],
     ['Drive', 'The tool it takes. Hex: a hex key, sized by the socket (2 mm for most M3 button heads, 2.5 mm for M3 caps). JIS cross: the shallow cross of Japanese screws (JIS B 1012); a Phillips driver fits but slips out under load, so use a JIS driver. Phillips: the deeper cross of ISO 4757. Torx: a six-lobe star.'],
     ['Thread type', 'Machine screws go into a nut, a threaded insert or a tapped hole. Self-tapping screws cut their own thread into plastic, so they hold in a plain hole; turn them in gently the second time so they follow the thread they cut.'],
@@ -54,10 +55,23 @@ export const specIntro: Record<string, string> = {
 };
 
 const num = (v: unknown) => (typeof v === 'number' ? v : Number(String(v ?? '').replace(/^M/, '')) || 0);
+// a screw thread's diameter in mm: M3 -> 3, a unified thread (4-40) by its major diameter
+const threadMm = (v: unknown) => { const i = threadInches(v); return i ? i * 25.4 : num(v); };
+
+/** A spec table cell (specColumns): yes/no, the unset text, a screw's length with its unit ("10 mm", "1/4 in"),
+ *  an inch bearing's mm to two decimals. */
+export function specCell(s: Spec, k: string, unset = ''): string {
+  if (s.category === 'screw' && k === 'length_mm') return screwLength(s)?.text ?? unset;
+  const v = s[k];
+  if (typeof v === 'boolean') return v ? 'yes' : 'no';
+  if (v === undefined || v === null || v === '') return unset;
+  return inchFieldText(s, k, v) ?? String(v);
+}
+
 
 /** Sort within a category by its natural size order. */
 export function specSort(a: Spec, b: Spec) {
-  if (a.category === 'screw') return num(a.thread) - num(b.thread) || num(a.length_mm) - num(b.length_mm) || String(a.head).localeCompare(String(b.head)) || String(a.drive).localeCompare(String(b.drive));
+  if (a.category === 'screw') return threadMm(a.thread) - threadMm(b.thread) || (screwLength(a)?.mm ?? 0) - (screwLength(b)?.mm ?? 0) || String(a.head).localeCompare(String(b.head)) || String(a.drive).localeCompare(String(b.drive));
   if (a.category === 'bearing') return String(a.type).localeCompare(String(b.type)) || num(a.bore_mm) - num(b.bore_mm) || num(a.outer_mm) - num(b.outer_mm) || num(a.width_mm) - num(b.width_mm);
   if (a.category === 'oil') return num(a.viscosity_cst) - num(b.viscosity_cst);
   if (a.category === 'battery') return String(a.chemistry).localeCompare(String(b.chemistry)) || num(a.cells) - num(b.cells) || num(a.capacity_mah) - num(b.capacity_mah);

@@ -34,7 +34,15 @@ export function isApproxDrawing(specId: string | undefined): boolean {
 export function hardwareFile(specId: string | undefined, point?: string): string | undefined {
   if (!specId) return undefined;
   const key = specId.replace(/^spec\//, '');
-  return (point !== 'cone' && files[`${key}-flat`]) || files[key];
+  const found = (point !== 'cone' && files[`${key}-flat`]) || files[key];
+  if (found) return found;
+  // a renamed spec (an inch bearing under its inch id) keeps the drawing made under its former id until it is redrawn
+  for (const f of (db.spec.get(specId)?.former_ids as string[] | undefined) ?? []) {
+    const k = f.replace(/^spec\//, '');
+    const hit = (point !== 'cone' && files[`${k}-flat`]) || files[k];
+    if (hit) return hit;
+  }
+  return undefined;
 }
 
 /** One drawing of a bag: qty is the count the data states (undefined when it states none: the caption prints no

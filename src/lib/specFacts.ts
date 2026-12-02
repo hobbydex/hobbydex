@@ -1,10 +1,11 @@
 import type { Part, Spec } from './data';
+import { inchFieldText } from './inch.ts';
 // The fact rows of a generic spec (the spec page's table) and of a part that inherits them from its equivalent spec.
 // One label table and one formatter serve both pages.
 
 // a field name as a label: "din_outer_mm" -> "Outer, DIN (mm)", "shaft_mm" -> "Shaft (mm)"
 export function fieldLabel(k: string): string {
-  const WIRE: Record<string, string> = { awg: 'Gauge (AWG)', conductor_mm: 'Diameter (mm)', conductor_in: 'Diameter (in)', cross_section_mm2: 'Cross-section (mm²)' };
+  const WIRE: Record<string, string> = { awg: 'Gauge (AWG)', conductor_mm: 'Diameter (mm)', conductor_in: 'Diameter (in)', cross_section_mm2: 'Cross-section (mm²)', length_in: 'Length (in)' };
   if (WIRE[k]) return WIRE[k];
   let t = k.replace(/_/g, ' '), unit = '';
   const u = t.match(/ (mm|g|kg|v|mah|cst|kv|t|deg|a)$/i);
@@ -17,11 +18,12 @@ export type Fact = { key: string; label: string; text: string; source?: string }
 const SKIP = new Set(['id', 'category', 'name', 'standards', 'toml_path']);
 const isField = (k: string, v: unknown) => !SKIP.has(k) && !k.endsWith('_source') && (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean');
 
-// the spec's own fields, in the record's order; `${field}_source` is the page the value was read from
-export function specFacts(spec: Record<string, unknown>): Fact[] {
+// the spec's own fields, in the record's order; `${field}_source` is the page the value was read from. of: the spec
+// that decides whether the sizes are inch (lib/inch.ts: an inch bearing's mm to two decimals, an inch length with its mm)
+export function specFacts(spec: Record<string, unknown>, of: Record<string, unknown> = spec): Fact[] {
   return Object.entries(spec).filter(([k, v]) => isField(k, v)).map(([k, v]) => {
     const src = spec[`${k}_source`];
-    return { key: k, label: fieldLabel(k), text: typeof v === 'boolean' ? (v ? 'yes' : 'no') : String(v), source: typeof src === 'string' ? src : undefined };
+    return { key: k, label: fieldLabel(k), text: typeof v === 'boolean' ? (v ? 'yes' : 'no') : inchFieldText(of, k, v) ?? String(v), source: typeof src === 'string' ? src : undefined };
   });
 }
 
@@ -78,7 +80,7 @@ export function partSpecFacts(part: Part, specs: Spec[]): { specs: Spec[]; facts
     else { merged[k] = v; if (base[`${k}_source`] !== undefined) merged[`${k}_source`] = base[`${k}_source`]; }
   }
   if (part.point !== undefined && merged.point === undefined && base.point === undefined) merged.point = part.point;
-  const facts = threadRows(specFacts(merged), part.thread_type);
+  const facts = threadRows(specFacts(merged, specs[0]), part.thread_type);
   // the part's own Thread row is left out when the thread is in the facts above
   return facts.length > 0 ? { specs, facts, threadInFacts: facts.some((f) => f.key === 'thread') } : { specs: [], facts: [], threadInFacts: false };
 }

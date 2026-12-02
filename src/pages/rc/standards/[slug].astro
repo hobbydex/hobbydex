@@ -1,7 +1,7 @@
 ---
 import Base from '../../../layouts/Base.astro';
 import { db, key, url, type Spec, type Standard } from '../../../lib/data';
-import { specColumns, specLabel, specSort } from '../../../lib/specs';
+import { specCell, specColumns, specLabel, specSort } from '../../../lib/specs';
 export function getStaticPaths() {
   return db.standards.map((s) => ({ params: { slug: key(s.id)[0] }, props: { std: s } }));
 }
@@ -12,7 +12,7 @@ const specs = db.specs.filter((s) => s.standards?.includes(std.code)).sort(specS
 // one table per spec category the standard covers; each shows the category's own columns, and only those
 // that some row has a value for (a wire standard has no thread, a screw standard no diameter)
 const has = (s: Spec, k: string) => s[k] !== undefined && s[k] !== null && s[k] !== '';
-const cell = (s: Spec, k: string, unset = '') => typeof s[k] === 'boolean' ? (s[k] ? 'yes' : 'no') : has(s, k) ? String(s[k]) : unset;
+const cell = specCell;
 const groups = [...new Set(specs.map((s) => s.category))].map((category) => {
   const rows = specs.filter((s) => s.category === category);
   const cols = (specColumns[category] ?? []).filter(([k]) => rows.some((s) => has(s, k)));

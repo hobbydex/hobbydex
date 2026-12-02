@@ -5,6 +5,7 @@ import FactRows from '../../../../components/FactRows.astro';
 import Base from '../../../../layouts/Base.astro';
 import Standards from '../../../../components/Standards.astro';
 import { specDrawing } from '../../../../lib/specDrawings';
+import { metricLine } from '../../../../lib/inch';
 import HardwareBag from '../../../../components/HardwareBag.astro';
 import Icon from '../../../../components/Icon.astro';
 import { partIcon } from '../../../../lib/categories';
@@ -31,6 +32,7 @@ const linked = db.partsBySpec.get(spec.id) ?? [];
 const uses = linked.flatMap(({ part, link }) => (db.usesByPart.get(part.id) ?? []).map((u) => ({ part, link, ...u })))
   .sort((a, b) => yearOf(a.release) - yearOf(b.release) || a.release.name.localeCompare(b.release.name));
 const title = spec.name ?? key(spec.id)[1];
+const metric = metricLine(spec);   // an inch spec: its size in mm under the heading
 const drawing = specDrawing(spec);
 const hasSide = !!(hardwareFile(spec.id) || spec.category === 'ball-end');
 const drawStd = drawing?.standard ? db.standardByCode.get(drawing.standard) : undefined;
@@ -50,6 +52,7 @@ import SeenNote from '../../../../components/SeenNote.astro';
 ---
 <Base title={title} description={`${title}: generic ${spec.category} spec, and which branded parts and kits match it.`} kind="spec" sub={spec.category} words={spec.category} crumbs={[{ name: 'Hobbydex', href: '/' }, { name: 'RC cars', href: '/rc/' }, { name: 'Specs', href: '/rc/specs/' }, { name: specLabel[spec.category] ?? spec.category, href: `/rc/specs/${spec.category}/` }, { name: key(spec.id)[1] }]}>
   <h1>{title}</h1>
+  {metric && <p class="muted">{metric}</p>}
   <div class="factsrow">
     <dl class="facts">
       <dt>Category</dt><dd><a href={`/rc/specs/${spec.category}/`}>{specLabel[spec.category] ?? spec.category}</a></dd>
