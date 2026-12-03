@@ -327,8 +327,10 @@ export const retiredMoves = (type: string, live: Set<string>) => (db.retired ?? 
   .filter((m): m is { id: string; to: string } => !!m.to);
 // Real vehicle makes (release and body shell `depicts`): "Mercedes-Benz" -> "mercedes-benz", "Land Rover" -> "land-rover"
 export const makeSlug = (make: string) => make.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-// ISO 3166 alpha-2 code -> English country name ("DE" -> "Germany"); the code itself when the runtime has no name for it
-export const countryName = (code: string) => new Intl.DisplayNames(['en'], { type: 'region' }).of(code) ?? code;
+// ISO 3166 alpha-2 code -> English country name ("DE" -> "Germany"); the code itself when the runtime has no name for it.
+// HK and MO take the short name ("Hong Kong", not "Hong Kong SAR China"); the short style would make the United States "US".
+export const countryName = (code: string) =>
+  new Intl.DisplayNames(['en'], { type: 'region', style: ['HK', 'MO'].includes(code) ? 'short' : 'long' }).of(code) ?? code;
 /** "Porsche 911 Carrera RSR 2.8 (1973)" */
 // one key per model however a maker spells it: case, spaces and hyphens do not count ("4x4 Pick Up" = "4x4 Pick-Up")
 export const modelKey = (model: string) => model.toLowerCase().replace(/[^a-z0-9]+/g, '');
