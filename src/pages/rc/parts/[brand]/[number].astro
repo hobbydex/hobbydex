@@ -333,8 +333,8 @@ const indexFilters = [part.category && `category:${catName(part.category)}`, par
       <tr><th class="num">Qty</th><th>Item</th><th>Spec</th><th>Notes</th><th>Source</th></tr>
       {part.includes.map((i) => { const p = i.part ? db.part.get(i.part) : undefined; const sp = db.spec.get(i.spec ?? p?.equivalent_to?.[0]?.spec ?? ''); const d = i.source ? db.doc.get(i.source) : undefined; return <tr>
         <td class="num" data-label="Qty">{i.qty ?? (part.includes_qty === 'unstated' ? <span class="muted">unknown amount</span> : '')}</td>
-        <td class="name">{i.part ? <><a href={url.part(i.part)}>{p ? (p.number ? `${p.number} ${p.name}` : p.name) : i.part}</a>{p && <Discontinued item={p} />}</> : (i.notes ?? sp?.name ?? i.spec)}</td>
-        <td data-label="Spec">{sp ? <a href={url.spec(sp.id)}>{sp.name}</a> : ''}</td><td class="muted" data-label="Notes">{i.part ? (i.notes ?? '') : ''}</td><td class="muted" data-label="Source">{d?.title ?? i.source ?? ''}</td>
+        <td class="name">{i.part ? <><a href={url.part(i.part)}>{p ? (p.number ? `${p.number} ${p.name}` : p.name) : i.part}</a>{p && <Discontinued item={p} />}</> : (shownNote(i.notes) ?? sp?.name ?? i.spec)}</td>
+        <td data-label="Spec">{sp ? <a href={url.spec(sp.id)}>{sp.name}</a> : ''}</td><td class="muted" data-label="Notes">{i.part ? (shownNote(i.notes) ?? '') : ''}</td><td class="muted" data-label="Source">{d?.title ?? i.source ?? ''}</td>
       </tr>; })}
     </table></div></>}
   {perfRows.length > 0 && <section id="performance">
@@ -352,7 +352,7 @@ const indexFilters = [part.category && `category:${catName(part.category)}`, par
     <div class="tablescroll"><table>
       <tr><th>Generic spec</th><th>Match</th><th>Standards</th><th>Source</th></tr>
       {part.equivalent_to.map((e) => { const sp = db.spec.get(e.spec); const d = e.source ? db.doc.get(e.source) : undefined; return <tr>
-        <td><a href={url.spec(e.spec)}>{sp?.name ?? e.spec}</a></td><td>{e.match}</td><td><Standards codes={sp?.standards} /></td><td class="muted">{d?.title ?? e.source ?? ''}{e.notes && <><br />{e.notes}</>}</td>
+        <td><a href={url.spec(e.spec)}>{sp?.name ?? e.spec}</a></td><td>{e.match}</td><td><Standards codes={sp?.standards} /></td><td class="muted">{d?.title ?? e.source ?? ''}{shownNote(e.notes) && <><br />{shownNote(e.notes)}</>}</td>
       </tr>; })}
     </table></div></>}
   {kitsConfirmed.length > 0 && (kitsOf.length > 1 || (part.fits?.length ?? 0) > 0) && <>

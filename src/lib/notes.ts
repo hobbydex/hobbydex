@@ -1,9 +1,16 @@
-// A fit or link note as the site shows it. The linkers end the notes they write with their own name,
-// "Listed for the Blitzer Beetle XB (link_car_kits.py)", so a rerun can tell its rows from hand-written
-// ones; that marker is bookkeeping, not something to print.
+// A fit, spec or link note as the site shows it. The linkers match their own rows by what they write in them: their
+// name ("Listed for the Blitzer Beetle XB (link_car_kits.py)"), record ids ("Also listed by doc/mugen/mtx7-part-list"),
+// owner decisions, and how a size was read ("Size parsed from the manufacturer's description"). That is bookkeeping,
+// not something to print; a part id leaves its number.
 export function shownNote(note?: string): string | undefined {
   if (!note) return note;
-  const s = note.replace(/\s*\([a-z0-9_]+\.py\)\s*$/, '').trim();
+  const s = note
+    .split(/;\s+/).filter((c) => !/^Also listed (as \w+ )?by doc\/|^[\w ,]+ (parsed|read) from the (manufacturer's description|name)$/.test(c)).join('; ')
+    .replace(/\s*\((?:[a-z0-9_]+\.py|tools\/|(?:doc|kit|part|release)\/)[^()]*\)/g, '')
+    .replace(/\s*Corrected from kit\/\S+/g, '')
+    .replace(/^Owner fact, \d{4}-\d\d-\d\d: /, '').replace(/,? (?:by )?owner (?:report|decision)\b/g, '')
+    .replace(/\bpart\/[\w-]+\/([\w.+-]*\w)/g, '$1').replace(/,? ?\b(?:kit|doc|release)\/[\w-]+\/[\w-]+/g, '')
+    .trim().replace(/[;,]$/, '').trim();
   return s || undefined;
 }
 
