@@ -13,6 +13,7 @@ import { byCategory, categories, uncategorised, uncatSlug } from '../../../lib/c
 import { driveLabel } from '../../../lib/drive';
 import { sentences, count, nameList } from '../../../lib/descriptions';
 import Videos from '../../../components/Videos.astro';
+import { brandJsonLd } from '../../../lib/brandJsonLd';
 export function getStaticPaths() {
   return db.brands.map((b) => ({ params: { brand: key(b.id)[0] }, props: { brand: b } }));
 }
@@ -62,8 +63,10 @@ const metaDescription = sentences([
   owner && owner.name !== brand.name && `Owned by ${owner.name}.`,
   brand.status === 'gone' && 'Brand defunct.',
 ]);
+// schema.org Organization with the brand's founding and dissolution dates (those without a doubt note)
+const jsonld = brandJsonLd(brand, new URL(url.brand(brand.id), Astro.site).href, brand.wikipedia ? [wikiUrl(brand.wikipedia)] : []);
 ---
-<Base title={brand.name} description={metaDescription} kind="brand" words={brand.notes} crumbs={[{ name: 'Hobbydex', href: '/' }, { name: 'RC cars', href: '/rc/' }, { name: brand.name }]}>
+<Base title={brand.name} description={metaDescription} jsonld={jsonld} kind="brand" words={brand.notes} crumbs={[{ name: 'Hobbydex', href: '/' }, { name: 'RC cars', href: '/rc/' }, { name: brand.name }]}>
   <h1>{brand.name}</h1>
   <dl class="facts">
     {brand.legal_name && <><dt>Legal name</dt><dd>{brand.legal_name}</dd></>}
