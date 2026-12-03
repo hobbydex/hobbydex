@@ -27,7 +27,7 @@ const titleJoined = joined(title), wordsJoined = joined(words);
       // the saved theme choice (auto, light, dark) applies before the page paints
       try { const t = localStorage.getItem('hobbydex-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.colorMode = t; } catch (e) {}
     </script>
-    {jsonld && <script type="application/ld+json" set:html={JSON.stringify(jsonld)} />}
+    {jsonld && <script type="application/ld+json" set:html={jsonLdText(jsonld)} />}
     {/* the visible trail at the top of <main> and this BreadcrumbList come from the same `crumbs` (lib/breadcrumbs) */}
     {crumbs && <script type="application/ld+json" set:html={jsonLdText(breadcrumbJsonLd(crumbs, Astro.site!))} />}
   </head>
