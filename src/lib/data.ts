@@ -3,6 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { balanceSpecId, plugSpecIds } from './plugs';
 import { outlineFromReleases } from './kitArt';
+import { modelFamily, modelVariant, familyAnchor } from './model-family';
 import type { Dimensions, Length } from './dimensions';
 
 export type Brand = { id: string; modified?: string; name: string; legal_name?: string; country?: string; website?: string; website_archive?: string; website_note?: string; youtube?: string[]; wikidata?: string; wikipedia?: string; kind?: string; status: string; launched?: string; launched_source?: string; launched_doubt?: string; ended?: string; ended_source?: string; ended_doubt?: string; item_numbers?: boolean; colour_suffix?: string; notes?: string; owner?: string; owner_source?: string; owner_since?: number };
@@ -335,17 +336,22 @@ export const releasesByMake = group(raw.releases.filter((r) => r.depicts?.make),
 // body shells that state the wheelbase they are made for: matched to a car's dimensions (lib/dimensions.ts bodiesFitting)
 export const bodiesWithWheelbase = raw.parts.filter((p) => p.category === 'body' && p.wheelbase_mm !== undefined);
 export const bodiesByMake = group(raw.parts.filter((p) => p.depicts?.make && p.category === 'body'), (p) => p.depicts!.make!);
-// A make page has one section per model family: the model's first word ("911 GT3 RS" and "911 Carrera RSR" are both
-// 911s, Land Rover "Series II" and "Series III" both Series, as Wikipedia's one "Land Rover series" article) or its
-// first two for a two-word name ("Land Cruiser 40", "Range Rover").
-const TWO_WORDS = new Set(['land cruiser', 'fj cruiser', 'range rover', 'lancer evolution', 'el camino', 'bel air', 'karmann ghia', 'sprinter trueno',
-  'monte carlo', 'caprice classic', 'corolla levin', 'mark ii', 'mark x', 'type 2', 'sport quattro', 'giulia sprint',
-  'gr supra', 'gr yaris', 'gr corolla', 'power wagon', 'round hood', 'round-hood', 'round-nose', 'round-nosed', 'round-bonnet']);
-export const modelFamily = (model: string) => { const w = model.split(' '); return w.length > 1 && TWO_WORDS.has(`${w[0]} ${w[1]}`.toLowerCase()) ? `${w[0]} ${w[1]}` : w[0]; };
-/** The id of a model family's section on its make page ("model-land-cruiser"). */
-export const familyAnchor = (family: string) => 'model-' + family.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-/** The make page's section of a model: /rc/makes/<make>/#model-<family>. */
-export const modelHref = (make: string, model: string) => `/rc/makes/${makeSlug(make)}/#${familyAnchor(modelFamily(model))}`;
+export { modelFamily, modelVariant, familyAnchor };
+// the variants each make's family has ('' for its models that name none), from every release and body shell of the make
+const familyVariants = new Map<string, Set<string>>();
+for (const x of [...raw.releases.filter((r) => r.depicts?.make), ...raw.parts.filter((p) => p.depicts?.make && p.category === 'body')]) {
+  const k = `${x.depicts!.make}|${modelFamily(x.depicts!.model).toLowerCase()}`;
+  if (!familyVariants.has(k)) familyVariants.set(k, new Set());
+  familyVariants.get(k)!.add(modelVariant(x.depicts!.model).toLowerCase());
+}
+/** True when a make's family is shown in variants (sub-headings): its models name two or more (plain counts as one). */
+export const hasVariants = (make: string, family: string) => (familyVariants.get(`${make}|${family.toLowerCase()}`)?.size ?? 0) > 1;
+/** The make page's section of a model: /rc/makes/<make>/#model-<family>, or its variant's sub-section
+ * (#model-defender-90) when the family is shown in variants. */
+export const modelHref = (make: string, model: string) => {
+  const family = modelFamily(model), variant = modelVariant(model);
+  return `/rc/makes/${makeSlug(make)}/#${familyAnchor(variant && hasVariants(make, family) ? `${family} ${variant}` : family)}`;
+};
 // A real vehicle: the releases and body shells that depict one model of a make (or of no make, a model several makers
 // built), one entry per model however it is spelled; the spelling most of them use names it. A make's vehicle is its
 // family's section on the make page (the former /rc/makes/<make>/<slug>/ answers 301 there); a vehicle with no make has

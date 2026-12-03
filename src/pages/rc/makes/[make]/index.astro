@@ -8,7 +8,7 @@ import HideDiscontinued from '../../../../components/HideDiscontinued.astro';
 import Icon from '../../../../components/Icon.astro';
 import ReleaseArt from '../../../../components/ReleaseArt.astro';
 import { releaseColour } from '../../../../lib/colourways';
-import { db, url, brandName, yearOf, makeSlug, countryName, wikiUrl, releasesByMake, bodiesByMake, modelFamily, familyAnchor, partLabel, type Release, type Part , yearDoubt, hasDate } from '../../../../lib/data';
+import { db, url, brandName, yearOf, makeSlug, countryName, wikiUrl, releasesByMake, bodiesByMake, modelFamily, modelVariant, hasVariants, familyAnchor, partLabel, type Release, type Part , yearDoubt, hasDate } from '../../../../lib/data';
 export function getStaticPaths() {
   return [...new Set([...releasesByMake.keys(), ...bodiesByMake.keys()])].map((make) => ({ params: { make: makeSlug(make) }, props: { make } }));
 }
@@ -40,11 +40,21 @@ const byBrandYear = (a: Release, b: Release) => brandName(a.brand).localeCompare
 const byBrandNo = (a: Part, b: Part) => brandName(a.brand).localeCompare(brandName(b.brand)) || (a.status === 'discontinued' ? 1 : 0) - (b.status === 'discontinued' ? 1 : 0) || partLabel(a).localeCompare(partLabel(b), undefined, { numeric: true });
 const hasDisc = [...releases, ...bodies].some((x) => x.status === 'discontinued');
 const vyear = (x: { depicts?: { year?: number } }) => x.depicts?.year ?? '';
+// a family whose models name two or more variants (lib/data.ts modelVariant: "Defender 90", "Skyline GT-R R34") gets a
+// sub-heading with its own anchor per variant (#model-defender-90), in natural order, and last the models that name none
+// under the family's plain name; the index lists the variants after the family
+const variantKey = (m: string) => modelVariant(m).toLowerCase();
 const sections = models.map((m) => {
   const rs = releases.filter((r) => famKey(r.depicts!.model) === m.toLowerCase()).sort(byBrandYear);
   const bs = bodies.filter((p) => famKey(p.depicts!.model) === m.toLowerCase()).sort(byBrandNo);
   const wiki = most(rs.map((r) => r.depicts!.wikipedia).filter((w): w is string => !!w));
-  return { m, rs, bs, wiki, summary: summary(rs, bs) };
+  const keys = hasVariants(make, m) ? [...new Set([...rs, ...bs].map((x) => variantKey(x.depicts!.model)))] : [];
+  const variants = keys.map((k) => {
+    const vrs = rs.filter((r) => variantKey(r.depicts!.model) === k), vbs = bs.filter((p) => variantKey(p.depicts!.model) === k);
+    const label = k ? most([...vrs, ...vbs].map((x) => modelVariant(x.depicts!.model)))! : '';
+    return { label, title: label ? `${m} ${label}` : m, id: label ? anchor(`${m} ${label}`) : undefined, rs: vrs, bs: vbs };
+  }).sort((a, b) => (a.label ? 0 : 1) - (b.label ? 0 : 1) || a.label.localeCompare(b.label, undefined, { numeric: true, sensitivity: 'base' }));
+  return { m, rs, bs, wiki, summary: summary(rs, bs), variants: variants.length ? variants : [{ label: '', title: m, id: undefined, rs, bs }] };
 });
 import SeenNote from '../../../../components/SeenNote.astro';
 ---
@@ -53,11 +63,13 @@ import SeenNote from '../../../../components/SeenNote.astro';
   {info && <dl class="facts"><dt>Country</dt><dd>{countryName(info.country)}</dd>{info.wikipedia && <><dt>Wikipedia</dt><dd><a href={wikiUrl(info.wikipedia)} rel="noopener" target="_blank">Wikipedia</a></dd></>}</dl>}
   {info && <p>{info.notes}</p>}
   <p class="muted">{make} is a trademark of its owner; no logos are shown.</p>
-  {sections.length > 1 && <p class="toc" data-pagefind-ignore>{sections.map((x, i) => <>{i > 0 && ' · '}<a href={`#${anchor(x.m)}`}>{x.m}</a> <span class="muted">({x.rs.length + x.bs.length})</span></>)}</p>}
+  {sections.length > 1 && <p class="toc" data-pagefind-ignore>{sections.map((x, i) => <>{i > 0 && ' · '}<a href={`#${anchor(x.m)}`}>{x.m}</a> <span class="muted">({x.rs.length + x.bs.length})</span>{x.variants.some((v) => v.id) && <>: {x.variants.filter((v) => v.id).map((v, j) => <>{j > 0 && ' · '}<a href={`#${v.id}`}>{v.label}</a></>)}</>}</>)}</p>}
   {hasDisc && <HideDiscontinued />}
-  {sections.map(({ m, rs, bs, wiki, summary }) => <section>
-    <h2 id={anchor(m)}>{make} {m} <span class="muted">({rs.length + bs.length})</span></h2>
+  {sections.map(({ m, rs: allReleases, bs: allBodies, wiki, summary, variants }) => <section>
+    <h2 id={anchor(m)}>{make} {m} <span class="muted">({allReleases.length + allBodies.length})</span></h2>
     <p class="model-facts">{summary}{wiki && <> <a href={wikiUrl(wiki)} rel="noopener" target="_blank">Wikipedia: {wiki}</a></>}</p>
+    {variants.map(({ title, id, rs, bs }) => <>
+    {variants.length > 1 && <h3 id={id}>{make} {title} <span class="muted">({rs.length + bs.length})</span></h3>}
     {rs.length > 0 && <>
       <table class="releases">
       <tr><th>Release</th><th>Model</th><th>Brand</th><th class="num">Vehicle year</th><th class="num">Released</th></tr>
@@ -81,10 +93,12 @@ import SeenNote from '../../../../components/SeenNote.astro';
       </tr>; })}
       </table>
   <SeenNote rows={rs} /></>}
+    </>)}
   </section>)}
   <style>
     .toc { line-height: 1.8; }
     .model-facts { margin: 0 0 0.75em; }
+    section h3 { font-size: 0.95rem; font-weight: 600; margin: 1.25em 0 0.4em; }
     table.bodies { margin-top: 0.75em; }
     /* phones: the labelled cells wrap as whole boxes, five of them do not fit one line */
     @media (max-width: 600px) { table.releases td[data-label]:not(:empty) { display: inline-block; white-space: normal; } }

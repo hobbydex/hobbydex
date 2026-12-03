@@ -1,6 +1,7 @@
 // Vehicle pages whose model was folded into another name in hobbydex-rc (one real vehicle, one name): the old page
 // slug, per make slug, and the slug of the page that replaces it. [model].astro serves a 301 for each. Add a line when
-// a depicts.model is renamed or folded, after the data PR is merged; an entry whose slug is a live page is ignored.
+// a depicts.model is renamed or folded, after the data PR is merged; an entry whose slug is a live page is ignored, and
+// one with no target ('') goes to the make page (a model that was only listing text, its depicts removed).
 export const vehicleMoves: Record<string, Record<string, string>> = {
   'chevrolet': {
     'c-10-tough-color': 'c10',
@@ -21,10 +22,12 @@ export const vehicleMoves: Record<string, Record<string, string>> = {
     'k5-fcx10': 'k5-blazer',
     'malibu-tough-color': 'malibu',
     'nova-tough-color': 'nova',
+    'silverado-1500-sc10': 'silverado-1500',
     'silverado-truck': 'silverado',
     'silveradotm': 'silverado',
     'silveradotm-pro-touring': 'silverado-pro-touring',
     'silveradotm-z71-trail-boss': 'silverado-z71-trail-boss',
+    'wide': 'corvette-c8-pandem',
   },
   'dodge': {
     'challenger-non-deco': 'challenger',
@@ -43,6 +46,7 @@ export const vehicleMoves: Record<string, Record<string, string>> = {
     'f-150-pick-up': 'f-150',
     'f-150-raptor-tough-color': 'f-150-raptor',
     'f-150-truck': 'f-150',
+    'f-250-super-duty-cab-only': 'f-250-super-duty',
     'f100': 'f-100',
     'fiestas2000': 'fiesta-s2000',
     'focus-wrc-rally': 'focus-wrc',
@@ -87,12 +91,14 @@ export const vehicleMoves: Record<string, Record<string, string>> = {
   'mazda': {
     '6-190mm-race': '6',
     'rx-7-fd3s-190mm': 'rx-7-fd3s',
+    'rx8': 'rx-8',
   },
   'mercedes-benz': {
     '190-e-2-5-16-evo-ii-team-zakspeed': '190-e-2-5-16-evo-ii',
     '190e-2-5-16-evolution-ii': '190-e-2-5-16-evo-ii',
     'actros-3363': 'actros-3363-gigaspace',
     'actros-arocs-gigaspace': 'actros-ii-arocs-gigaspace',
+    'actros-full-metal': 'actros',
     'actros-ii-gigaspace': 'actros-ii-arocs-gigaspace',
     'amg-gt3-non-deco': 'amg-gt3',
     'arocs-actros': 'arocs',
@@ -106,6 +112,33 @@ export const vehicleMoves: Record<string, Record<string, string>> = {
   },
   'nissan': {
     'gt-r-r35-pro-mod-tough-color': 'gt-r-r35-pro-mod',
+    'gt-rlm': 'gt-r-lm',
+    'gtr-gt3': 'gt-r-gt3',
+    'r32-gt-r': 'skyline-gt-r-r32',
+    'r32-gt-r-pandem': 'skyline-gt-r-r32-pandem',
+    'r34-gt-r': 'skyline-gt-r-r34',
+    'r34-gt-r-z-tune': 'skyline-gt-r-r34-z-tune',
+    'r35-gt-r': 'gt-r-r35',
+    's13': 'silvia-s13',
+    's13-silvia-d-max': 'silvia-s13-d-max',
+    's13-silvia-d3-cs-sport': 'silvia-s13-d3-cs-sport',
+    's13-silvia-fujio': 'silvia-s13-fujio',
+    's13-silvia-pandem-v3': 'silvia-s13-pandem-v3',
+    's13-silvia-spirit-rei': 'silvia-s13-spirit-rei',
+    's14-silvia': 'silvia-s14',
+    's15': 'silvia-s15',
+    's15-origin-labo': 'silvia-s15-origin-labo',
+    's15-silvia': 'silvia-s15',
+    's15-silvia-alive-hoon': 'silvia-s15-alive-hoon',
+    's15-silvia-miki-takagi': 'silvia-s15',
+    's15-silvia-naoki-nakamura-d1-tmar': 'silvia-s15-d1-tmar',
+    's15-silvia-wonder': 'silvia-s15-wonder',
+    'silvia-s13-naoki-nakamura-street': 'silvia-s13-street',
+    'silvia-s14-1-10-street': 'silvia-s14',
+    'silvia-s14-1-10-yokota': 'silvia-s14',
+    'skyline-r32-gt-r': 'skyline-gt-r-r32',
+    'skyline-r34-gt-r': 'skyline-gt-r-r34',
+    'skyline-r34-gt-r-gt': 'skyline-gt-r-r34-gt',
   },
   'porsche': {
     '911-gt3-rs-gt-silbermetallic': '911-gt3-rs',
@@ -121,20 +154,26 @@ export const vehicleMoves: Record<string, Record<string, string>> = {
     'impreza-wrc2008': 'impreza-wrc-08',
   },
   'toyota': {
+    'corolla-levin-wb-240': 'corolla-levin',
     'estima-mr-015mm-n': 'estima',
     'fj45-pickup': 'fj45-pick-up',
+    'gr-carolla-pandem': 'gr-corolla-pandem',
+    'gr86-1-10-nakamura': 'gr86',
+    'hilux-sr5-cab-only': 'hilux-sr5',
     'kanagawa-x-oreda-racing-gr-supra': 'gr-supra',
     'land-cruiser-80-fcx10': 'land-cruiser-80',
     'land-cruiser-lc250': 'land-cruiser-250',
     'land-cruiser-lc70': 'land-cruiser-70',
     'land-cruiser-prado-ucx1802pro': 'land-cruiser-prado',
     'land-cruisertm-lc250': 'land-cruiser-250',
+    'landcruiser-fj60': 'land-cruiser-fj60',
     'lc40': 'land-cruiser-40',
     'lc80-fcx10-ovr': 'land-cruiser-80',
     'lc80-fcx10pro-v2': 'land-cruiser-80',
     'lc80-fcx18': 'land-cruiser-80',
     'lc80-fcx18s-v2': 'land-cruiser-80',
     'lc80-land-cruiser-fcx18': 'land-cruiser-80',
+    'tundra-bodyshell': 'tundra',
     'tundra-truck': 'tundra',
   },
   'bmw': {
@@ -151,5 +190,33 @@ export const vehicleMoves: Record<string, Record<string, string>> = {
   },
   'suzuki': {
     'jimny-sj30-osaka-plastic-50th': 'jimny-sj30',
+  },
+  'aston-martin': {
+    'racing-dbr9': 'dbr9',
+  },
+  'ferrari': {
+    'f2001-mini-z-f-1': 'f2001',
+  },
+  'iveco': {
+    'full-metal': '',
+    'xway': 'x-way',
+  },
+  'man': {
+    'full-metal': '',
+    'tgs-8-8-ballast-bucket-crane-full-tipping': 'tgs-8x8-ballast-bucket-crane-full-tipping',
+    'tgs-full-metal-open-door': 'tgs',
+    'tgx-26-540-6-4': 'tgx-26-540-6x4',
+    'tgx-26-540-6-4-xlx': 'tgx-26-540-6x4-xlx',
+    'truck': '',
+    'truck-toy': '',
+  },
+  'scania': {
+    '770s-full-metal': '770-s',
+    '770s-full-metal-stainless-steel': '770-s',
+  },
+  'volvo': {
+    '6-6-engineering-cement-mixer-truck': '',
+    'fh16-globetrotter-750-6-4': 'fh16-globetrotter-750-6x4',
+    'full-metal-slt': '',
   },
 };
