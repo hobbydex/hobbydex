@@ -155,7 +155,7 @@ const metaDescription = describe(`${brandName(kit.brand)} ${kit.name}`,
 const indexFilters = kit.drive ? [`drive:${driveLabel(kit.drive)}`] : [];
 // a platform with no release, named only by parts that fit it: the label gives the count of those parts (the parts list below)
 const knownFromParts = releases.length === 0 ? partCount : 0;
-const notesText = knownFromParts > 0 ? withoutKnownFromParts(kit.notes) : kit.notes;
+const notesText = withoutKnownFromParts(kit.notes);
 // the platform's size and weight (hobbydex-rc docs/schema.md "Dimensions"); the releases' own figures are on their pages
 const figures = figuresOf(kit.dimensions);
 ---
@@ -169,7 +169,7 @@ const figures = figuresOf(kit.dimensions);
   <WebSearch query={`${brandName(kit.brand)} ${kit.name}`} />
   <div class="factsrow">
   <dl class="facts">
-    <dt>Category</dt><dd><a href={`/rc/platforms/types/${kit.category || 'car'}/`}>{kitTypeOne[kit.category ?? 'car'] ?? kit.category}</a>{isSourceNote(kit.notes) && <> <SourceNote text={kit.notes!} /></>}{kit.sources?.category && <FactSource field="category" url={kit.sources.category} />}</dd>
+    <dt>Category</dt><dd><a href={`/rc/platforms/types/${kit.category || 'car'}/`}>{kitTypeOne[kit.category ?? 'car'] ?? kit.category}</a>{isSourceNote(notesText) && <> <SourceNote text={notesText!} /></>}{kit.sources?.category && <FactSource field="category" url={kit.sources.category} />}</dd>
     {kit.scale && <><dt>Scale</dt><dd>{kit.scale}{kit.sources?.scale && <FactSource field="scale" url={kit.sources.scale} />}</dd></>}
     {kit.drive && <><dt>Drive</dt><dd>{driveLabel(kit.drive)}</dd></>}
     {kit.power && <><dt>Power</dt><dd>{kit.power}</dd></>}
@@ -226,7 +226,7 @@ const figures = figuresOf(kit.dimensions);
     <ul>
       {relations.map((r) => { const o = db.kit.get(r.other); const likely = r.link.certainty === 'likely'; const src = rebrandSource(r.link.source, (id) => db.doc.get(id)); const label = r.relation === 'rebrand' ? rebrandLabel(r.reverse, likely) : 'Shares its platform with'; return <li class={likely ? 'likely-rebrand' : undefined}>
         {label} <a href={url.platform(r.other)}>{o ? `${brandName(o.brand)} ${o.name}` : r.other}</a>
-        {r.link.parts && <span class="muted"> · parts {r.link.parts}</span>}{r.link.notes && <span class="muted"> · {r.link.notes}</span>}{src && <span class="muted"> · source: {src.href ? <a href={src.href} rel="nofollow noopener" target="_blank">{src.title}</a> : src.title}</span>}
+        {r.link.parts && <span class="muted"> · parts {r.link.parts}</span>}{shownNote(r.link.notes) && <span class="muted"> · {shownNote(r.link.notes)}</span>}{src && <span class="muted"> · source: {src.href ? <a href={src.href} rel="nofollow noopener" target="_blank">{src.title}</a> : src.title}</span>}
       </li>; })}
     </ul></>}
   {(files.length > 0 || moreFiles > 0) && <>
