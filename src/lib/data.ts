@@ -3,6 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { balanceSpecId, plugSpecIds } from './plugs';
 import { outlineFromReleases } from './kitArt';
+import { modelFamily, modelVariant, familyAnchor } from './model-family';
 import type { Dimensions, Length } from './dimensions';
 
 export type Brand = { id: string; modified?: string; name: string; legal_name?: string; country?: string; website?: string; website_archive?: string; website_note?: string; youtube?: string[]; wikidata?: string; wikipedia?: string; kind?: string; status: string; launched?: string; launched_source?: string; launched_doubt?: string; ended?: string; ended_source?: string; ended_doubt?: string; item_numbers?: boolean; colour_suffix?: string; notes?: string; owner?: string; owner_source?: string; owner_since?: number };
@@ -337,9 +338,26 @@ export const releasesByMake = group(raw.releases.filter((r) => r.depicts?.make),
 // body shells that state the wheelbase they are made for: matched to a car's dimensions (lib/dimensions.ts bodiesFitting)
 export const bodiesWithWheelbase = raw.parts.filter((p) => p.category === 'body' && p.wheelbase_mm !== undefined);
 export const bodiesByMake = group(raw.parts.filter((p) => p.depicts?.make && p.category === 'body'), (p) => p.depicts!.make!);
+export { modelFamily, modelVariant, familyAnchor };
+// the variants each make's family has ('' for its models that name none), from every release and body shell of the make
+const familyVariants = new Map<string, Set<string>>();
+for (const x of [...raw.releases.filter((r) => r.depicts?.make), ...raw.parts.filter((p) => p.depicts?.make && p.category === 'body')]) {
+  const k = `${x.depicts!.make}|${modelFamily(x.depicts!.model).toLowerCase()}`;
+  if (!familyVariants.has(k)) familyVariants.set(k, new Set());
+  familyVariants.get(k)!.add(modelVariant(x.depicts!.model).toLowerCase());
+}
+/** True when a make's family is shown in variants (sub-headings): its models name two or more (plain counts as one). */
+export const hasVariants = (make: string, family: string) => (familyVariants.get(`${make}|${family.toLowerCase()}`)?.size ?? 0) > 1;
+/** The make page's section of a model: /rc/makes/<make>/#model-<family>, or its variant's sub-section
+ * (#model-defender-90) when the family is shown in variants. */
+export const modelHref = (make: string, model: string) => {
+  const family = modelFamily(model), variant = modelVariant(model);
+  return `/rc/makes/${makeSlug(make)}/#${familyAnchor(variant && hasVariants(make, family) ? `${family} ${variant}` : family)}`;
+};
 // A real vehicle: the releases and body shells that depict one model of a make (or of no make, a model several makers
-// built), one entry per model however it is spelled; the spelling most of them use names it. Its page is
-// /rc/makes/<make>/<slug>/, or /rc/vehicles/<slug>/ without a make.
+// built), one entry per model however it is spelled; the spelling most of them use names it. A make's vehicle is its
+// family's section on the make page (the former /rc/makes/<make>/<slug>/ answers 301 there); a vehicle with no make has
+// its page /rc/vehicles/<slug>/.
 export type Vehicle = { make?: string; model: string; slug: string; href: string; releases: Release[]; bodies: Part[] };
 const vehicleKey = (d: { make?: string; model: string }) => `${d.make ?? ''}|${modelKey(d.model)}`;
 const vehicleRels = group(raw.releases.filter((r) => r.depicts), (r) => vehicleKey(r.depicts!));
@@ -351,7 +369,7 @@ export const vehicles: Vehicle[] = [...new Set([...vehicleRels.keys(), ...vehicl
   for (const d of spellings) counts.set(d.model, (counts.get(d.model) ?? 0) + 1);
   const model = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0][0];
   const make = spellings[0].make, slug = makeSlug(model);
-  return { make, model, slug, href: make ? `/rc/makes/${makeSlug(make)}/${slug}/` : `/rc/vehicles/${slug}/`, releases, bodies };
+  return { make, model, slug, href: make ? modelHref(make, model) : `/rc/vehicles/${slug}/`, releases, bodies };
 }).sort((a, b) => (a.make ?? '').localeCompare(b.make ?? '') || a.model.localeCompare(b.model, undefined, { numeric: true, sensitivity: 'base' }));
 const vehicleIndex = new Map(vehicles.map((v) => [vehicleKey(v), v]));
 /** The vehicle a release's or body shell's depicts names. */

@@ -1,17 +1,18 @@
 ---
-import VehiclePage from '../../../../components/VehiclePage.astro';
-import { vehicles, makeSlug, type Vehicle } from '../../../../lib/data';
+// The former model pages of a make: every model address (and every folded or renamed one of lib/vehicle-moves.ts)
+// answers 301 to its family's section on the make page (/rc/makes/<make>/#model-<family>); the build turns the stubs
+// into Caddy redirects (tools/redirects.mjs). The sitemap leaves the stubs out.
+import { vehicles, makeSlug } from '../../../../lib/data';
 import { vehicleMoves } from '../../../../lib/vehicle-moves';
 export function getStaticPaths() {
-  const current = vehicles.filter((v) => v.make).map((v) => ({ params: { make: makeSlug(v.make!), model: v.slug }, props: { vehicle: v } }));
-  const live = new Set(current.map((p) => `${p.params.make}/${p.params.model}`));
-  // a folded model's old page keeps working: its slug redirects to the vehicle that now carries its releases
+  const current = vehicles.filter((v) => v.make).map((v) => ({ params: { make: makeSlug(v.make!), model: v.slug }, props: { redirect: v.href } }));
+  const live = new Map(current.map((p) => [`${p.params.make}/${p.params.model}`, p.props.redirect]));
+  // a folded model's old address goes to the section of the vehicle that now carries its releases, else the make page
   const moved = Object.entries(vehicleMoves).flatMap(([make, slugs]) => Object.entries(slugs)
     .filter(([from]) => !live.has(`${make}/${from}`))
-    .map(([from, to]) => ({ params: { make, model: from }, props: { redirect: `/rc/makes/${make}/${to}/` } })));
+    .map(([from, to]) => ({ params: { make, model: from }, props: { redirect: live.get(`${make}/${to}`) ?? `/rc/makes/${make}/` } })));
   return [...current, ...moved];
 }
-const { vehicle, redirect } = Astro.props as { vehicle?: Vehicle; redirect?: string };
-if (redirect) return Astro.redirect(redirect, 301);
+const { redirect } = Astro.props as { redirect: string };
+return Astro.redirect(redirect, 301);
 ---
-<VehiclePage vehicle={vehicle!} />
