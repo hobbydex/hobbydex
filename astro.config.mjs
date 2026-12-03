@@ -1,7 +1,9 @@
 import { defineConfig } from 'astro/config';
 import { lastmodFor } from './src/lib/lastmod.ts';
 import { inSitemap } from './src/lib/sitemapPages.mjs';
-import { closeSync, copyFileSync, mkdirSync, openSync, readFileSync, readSync, writeFileSync } from 'node:fs';
+import { writePublicData } from './src/lib/publicData.ts';
+import { closeSync, mkdirSync, openSync, readFileSync, readSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 const SITE = 'https://hobbydex.com';
 // The start of an Astro redirect page (tools/redirects.mjs reads the same); a stub is recognised by these bytes alone.
@@ -17,14 +19,14 @@ const isStub = (file) => {
   } finally { closeSync(fd); }
 };
 
-// Publishes the dataset export the site was built from at /data/rc.json.
+// Publishes the dataset the site was built from at /data/rc.json (src/lib/publicData.ts).
 function dataExport() {
   return {
     name: 'hobbydex-data-export',
     hooks: {
       'astro:build:done': ({ dir }) => {
         mkdirSync(new URL('data/', dir), { recursive: true });
-        copyFileSync(process.env.HOBBYDEX_DATA ?? 'data/hobbydex-rc.json', new URL('data/rc.json', dir));
+        writePublicData(process.env.HOBBYDEX_DATA ?? 'data/hobbydex-rc.json', fileURLToPath(new URL('data/rc.json', dir)));
       },
     },
   };
