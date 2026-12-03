@@ -14,6 +14,32 @@ export function shownNote(note?: string): string | undefined {
   return s || undefined;
 }
 
+// How, where or when a fact was found, in a clause of a record's notes: the wordings of hobbydex-rc's
+// record-notes-research-wording (tests/invariants/rules.py), and those of release and document notes.
+const RESEARCH = new RegExp([
+  String.raw`\bsitemaps?\b|\bcrawl(?:ed| queue)\b|\bqueued\b|\b(?:un|not )?cached\b|\bin the cache\b|\bcache/|\bcdx\b|\bwayback\b|\binternet archive\b`,
+  String.raw`\bproduct (?:url|handle)\b|\b(?:page|product)(?:'s)? address\b|\baddress of its\b|\bweb search\b|\brobots\.txt|\bgpsr\b|\bbest[- ](?:supported|guess)\b|\bhttp [45]\d\d\b`,
+  String.raw`\bmaker page on record\b|\b(?:in|from) (?:the|our) data\b(?! table)|\b(?:read|checked|archived)\b[^.;]{0,30}\b20\d\d-\d\d|\barchived shop page of\b`,
+  String.raw`\b(?:colour|piece count) (?:read from|as shown on)[^.;]{0,30} product photo\b|\bcontents not recorded\b|\bocr engines?\b|\bengines (?:dis)?agree|\bonly ocr has\b|\btext layer\b|\bvector pdf\b`,
+  String.raw`\btools/data\b|\b[a-z_]+\.py\b|\b(?:owner|coordinator)(?:'s)? (?:decision|fact|correction|report)\b|\bthe (?:user|owner) (?:saved|gave)\b|\b(?:saved|scanned|downloaded|accepted) by the (?:user|owner)\b|\bthe owner's list\b|\bon record\b|\bno (?:part|kit) record\b|\b(?:confirmed|given) by the (?:user|owner)\b|\buser-supplied\b`,
+  String.raw`\b(?:pdf|link)\b.* (?:is not fetched|is not recorded)\b|^not saved\b|\bnot been read\b|\bare not read\b|\bcloses the platform's gap\b`,
+  String.raw`\b(?:doc|kit|part|release|spec)/[\w-]+/|\b(?:brand|company)/[a-z]`,
+].join('|'), 'i');
+
+// A note as the public data file (/data/rc.json) holds it: shownNote, without the clauses and remarks in brackets that
+// say how the fact was found. The fact, its source and a warning stay.
+export function publicNote(note?: string): string | undefined {
+  const s = shownNote(note?.replace(/\s*Same file also named: .*/s, '').replace(/, source doc\/[^\s()]+/g, '').replace(/\bas release\/[\w-]+\/(\w)/g, 'as $1'))
+    ?.replace(/(Known from spare parts only) \(no car release yet\).*/s, '$1')
+    .replace(/^link_\w+(?: \(\w+\))?(?:: )?/, '')
+    .replace(/ when read\b(?: \(20\d\d-[\d-]+\))?/g, '').replace(/ per brand record\b/g, '').replace(/\bPartial (?:release|record): /g, '')
+    .replace(/,? ?\b(?:(?:first|last|listing) )?(?:read|seen|cached|archived|checked) (?:on )?20\d\d-\d\d(?:-\d\d)?(?=\))/g, '')
+    .replace(/\s*\((?:|\w+\.(?:json|csv)|brand\/[^()]*|fallback: [^()]*|three engines voting|item page not held|no maker page on record|the owner saved [^()]*|its page is read from [^()]*)\)/g, '')
+    .replace(/, which no [^.;]* we hold serves\b|,? a release not held here\b| we hold\b/g, '');
+  const kept = s?.split(/(?<=[.;])\s+/).filter((c) => !RESEARCH.test(c.replace(/https?:\/\/\S+/g, ''))).join(' ').replace(/;$/, '');
+  return kept === note?.trim().replace(/[;,]$/, '').trim() ? note : kept || undefined;   // nothing internal in it: word for word
+}
+
 // Notes that say where a fact was read ("Yokomo's store lists it for BD10", "Car taken from 3Racing's part
 // number prefix", "Chassis column in Tamiya's matching list: TT-02") are provenance, not part of the fact:
 // the site shows them as a small source note (SourceNote.astro) instead of in the running text.
