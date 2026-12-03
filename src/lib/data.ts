@@ -6,7 +6,7 @@ import { outlineFromReleases } from './kitArt';
 import { modelFamily, modelVariant, familyAnchor } from './model-family';
 import type { Dimensions, Length } from './dimensions';
 
-export type Brand = { id: string; modified?: string; name: string; legal_name?: string; country?: string; website?: string; website_archive?: string; website_note?: string; youtube?: string[]; wikidata?: string; wikipedia?: string; kind?: string; status: string; launched?: string; launched_source?: string; launched_doubt?: string; ended?: string; ended_source?: string; ended_doubt?: string; item_numbers?: boolean; colour_suffix?: string; notes?: string; owner?: string; owner_source?: string; owner_since?: number };
+export type Brand = { id: string; modified?: string; name: string; legal_name?: string; country?: string; website?: string; website_archive?: string; website_note?: string; youtube?: string[]; wikidata?: string; wikipedia?: string; kind?: string; status: string; launched?: string; launched_source?: string; launched_doubt?: string; ended?: string; ended_source?: string; ended_doubt?: string; continued_as?: string; item_numbers?: boolean; colour_suffix?: string; notes?: string; owner?: string; owner_source?: string; owner_since?: number };
 // A company that owns brands (hobbydex-rc docs/schema.md "company"); brand: the brand that carries its own range, when it has one.
 export type Make = { id: string; modified?: string; name: string; country: string; notes: string; wikidata?: string; wikipedia?: string; toml_path?: string };   // a real vehicle make (data/makes); name as the make spells itself
 export type Company = { id: string; modified?: string; name: string; legal_name?: string; country?: string; website?: string; status?: string; brand?: string; parent?: string; notes?: string };
@@ -327,8 +327,10 @@ export const retiredMoves = (type: string, live: Set<string>) => (db.retired ?? 
   .filter((m): m is { id: string; to: string } => !!m.to);
 // Real vehicle makes (release and body shell `depicts`): "Mercedes-Benz" -> "mercedes-benz", "Land Rover" -> "land-rover"
 export const makeSlug = (make: string) => make.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-// ISO 3166 alpha-2 code -> English country name ("DE" -> "Germany"); the code itself when the runtime has no name for it
-export const countryName = (code: string) => new Intl.DisplayNames(['en'], { type: 'region' }).of(code) ?? code;
+// ISO 3166 alpha-2 code -> English country name ("DE" -> "Germany"); the code itself when the runtime has no name for it.
+// HK and MO take the short name ("Hong Kong", not "Hong Kong SAR China"); the short style would make the United States "US".
+export const countryName = (code: string) =>
+  new Intl.DisplayNames(['en'], { type: 'region', style: ['HK', 'MO'].includes(code) ? 'short' : 'long' }).of(code) ?? code;
 /** "Porsche 911 Carrera RSR 2.8 (1973)" */
 // one key per model however a maker spells it: case, spaces and hyphens do not count ("4x4 Pick Up" = "4x4 Pick-Up")
 export const modelKey = (model: string) => model.toLowerCase().replace(/[^a-z0-9]+/g, '');
