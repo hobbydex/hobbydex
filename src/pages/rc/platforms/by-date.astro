@@ -1,7 +1,7 @@
 ---
 import Base from '../../../layouts/Base.astro';
 import Discontinued from '../../../components/Discontinued.astro';
-import { db, url, brandName, dateKey, dateDoubt } from '../../../lib/data';
+import { db, url, brandName, dateKey, dateDoubt, releasedOf, listYear } from '../../../lib/data';
 import DateText from '../../../components/DateText.astro';
 import DateDoubt from '../../../components/DateDoubt.astro';
 import DoubtNote from '../../../components/DoubtNote.astro';
@@ -10,9 +10,9 @@ import ReleaseArt from '../../../components/ReleaseArt.astro';
 import { kitTypeIcon, kitTypeOne } from '../../../lib/kitTypes';
 // every kit by its newest release, newest first; discontinued kits last within a year
 const rows = db.kits.map((k) => {
-  const rs = (db.releasesByKit.get(k.id) ?? []).filter((r) => r.year);   // unknown years cannot be placed
+  const rs = (db.releasesByKit.get(k.id) ?? []).filter((r) => releasedOf(r) || r.announced);   // a seen_by bound alone cannot place it
   const newest = [...rs].sort((a, b) => dateKey(b).localeCompare(dateKey(a)))[0];
-  return { k, newest, first: rs.length ? Math.min(...rs.map((r) => r.year!)) : undefined, count: rs.length };
+  return { k, newest, first: rs.length ? Math.min(...rs.map((r) => listYear(r)!)) : undefined, count: rs.length };
 }).filter((x) => x.newest).sort((a, b) => dateKey(b.newest!).localeCompare(dateKey(a.newest!)) || a.k.name.localeCompare(b.k.name));
 const PAGE = 50;
 ---
@@ -24,7 +24,7 @@ const PAGE = 50;
     {rows.map(({ k, newest, first, count }, i) => <tr hidden={i >= PAGE}>
       <td class="num"><DateText r={newest!} /><DateDoubt reason={dateDoubt(newest!)} /></td><td><a href={url.platform(k.id)}><span class="muted" title={kitTypeOne[k.category ?? 'car']}>{k.art ? <ReleaseArt id={k.id} category={k.category} kitArt={k.art} size="1em" /> : <Icon name={kitTypeIcon(k.category)} label={kitTypeOne[k.category ?? 'car'] ?? k.category} size="1em" />}</span> {brandName(k.brand)} {k.name}</a></td><td><a href={`/rc/platforms/types/${k.category || 'car'}/`}>{kitTypeOne[k.category ?? 'car'] ?? k.category}</a></td><td>{k.scale ?? ''}</td>
       <td><a href={url.release(newest!.id)}>{newest!.name}</a><Discontinued item={newest!} />{newest!.status !== 'released' && <span class="muted"> · {newest!.status}</span>}</td>
-      <td class="num">{count}{first !== undefined && first !== newest!.year && <span class="muted"> since {first}</span>}</td>
+      <td class="num">{count}{first !== undefined && first !== listYear(newest!) && <span class="muted"> since {first}</span>}</td>
     </tr>)}
   </table>
   <DoubtNote on={rows.some((x) => !!dateDoubt(x.newest!))} />
