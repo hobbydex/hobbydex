@@ -180,4 +180,5 @@ const jsonld = brandJsonLd(brand, new URL(url.brand(brand.id), Astro.site).href,
   details.chassisless ul { list-style: none; padding: 0; margin: 0.5rem 0 0; columns: 13rem; column-gap: 1.5rem; }
   details.chassisless li { break-inside: avoid; padding: 0.1rem 0; }
   @media (max-width: 40em) { details.chassisless ul { columns: 1; } }
+  @media (max-width: 600px) { table.releases td[data-label]:not(:empty) { display: inline-block; white-space: normal; } }
 </style>
