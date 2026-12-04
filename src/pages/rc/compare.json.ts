@@ -1,4 +1,5 @@
 import { db, url, brandName } from '../../lib/data';
+import { releasedYear } from '../../lib/yearSpan';
 import { figuresOf, lengthText, trackText, weightText } from '../../lib/dimensions';
 
 // Compact data for the compare page: parts as an array, release contents as [part index, role] pairs; dims: the
@@ -6,7 +7,7 @@ import { figuresOf, lengthText, trackText, weightText } from '../../lib/dimensio
 export function GET() {
   const index = new Map<string, number>();
   const parts: [string, string, string, string, 1?][] = [];
-  const releases = [...db.releases].sort((a, b) => brandName(a.brand).localeCompare(brandName(b.brand)) || a.name.localeCompare(b.name) || (a.year ?? 0) - (b.year ?? 0)).map((r) => {
+  const releases = [...db.releases].sort((a, b) => brandName(a.brand).localeCompare(brandName(b.brand)) || a.name.localeCompare(b.name) || (releasedYear(a) ?? 0) - (releasedYear(b) ?? 0)).map((r) => {
     const kit = db.kit.get(r.kit);
     const rows = (r.contains ?? []).flatMap((c) => {
       const p = db.part.get(c.part);
@@ -16,7 +17,7 @@ export function GET() {
     });
     const f = figuresOf(r.dimensions, kit?.dimensions);
     const dims = [f.wheelbase_mm ? lengthText(f.wheelbase_mm.value) : '', trackText(f) ?? '', f.weight_g ? weightText(f.weight_g.value as number) : ''];
-    return { id: r.id, label: `${brandName(r.brand)} ${r.name}${r.year ? ` (${r.year})` : ''}`, number: r.number ?? '', kit: kit ? `${brandName(kit.brand)} ${kit.name}` : '', url: url.release(r.id), ...(r.status === 'discontinued' ? { disc: true } : {}), ...(dims.some(Boolean) ? { dims } : {}), rows };
+    return { id: r.id, label: `${brandName(r.brand)} ${r.name}${releasedYear(r) ? ` (${releasedYear(r)})` : ''}`, number: r.number ?? '', kit: kit ? `${brandName(kit.brand)} ${kit.name}` : '', url: url.release(r.id), ...(r.status === 'discontinued' ? { disc: true } : {}), ...(dims.some(Boolean) ? { dims } : {}), rows };
   });
   return new Response(JSON.stringify({ parts, releases }), { headers: { 'Content-Type': 'application/json' } });
 }

@@ -18,6 +18,7 @@ import Discontinued from '../../../../components/Discontinued.astro';
 import DateText from '../../../../components/DateText.astro';
 import DateDoubt from '../../../../components/DateDoubt.astro';
 import DoubtNote from '../../../../components/DoubtNote.astro';
+import { releasedYear } from '../../../../lib/yearSpan';
 import { seenNote, sourceHref, db, key, isLikelyFit, url, wikiUrl, retiredMoves, brandName, announcedSourceLabel, byPartNo, partLabel, partRest, partNo, yearOf, isoText, statusOf, isComing, releasedOf, dateDoubt, brandGone, docPage, dateSource, requiredName, conversionsForRelease, fitsForRelease, seriesMates, type Part } from '../../../../lib/data';
 import { catName } from '../../../../lib/categories';
 import Icon from '../../../../components/Icon.astro';
@@ -64,7 +65,7 @@ const replaces = release.supersedes ? db.release.get(release.supersedes) : undef
 // re-releases (related, rerelease-of): the original this one re-releases, and the re-releases of this one
 const reReleaseOf = release.related?.find((x) => x.relation === 'rerelease-of');
 const original = reReleaseOf ? db.release.get(reReleaseOf.release) : undefined;
-const reReleases = [...(db.reReleasedAs.get(release.id) ?? [])].sort((a, b) => (a.year ?? 0) - (b.year ?? 0));
+const reReleases = [...(db.reReleasedAs.get(release.id) ?? [])].sort((a, b) => (releasedYear(a) ?? 0) - (releasedYear(b) ?? 0));
 // the car line (series): the other releases of it, grouped by platform in date order
 const seriesKits = new Map<string, typeof db.releases>();
 for (const x of seriesMates(release)) seriesKits.set(x.kit, [...(seriesKits.get(x.kit) ?? []), x]);
@@ -160,7 +161,7 @@ const descOptions = section('option').length;
 const descManuals = docs.filter((d) => d.kind === 'manual').length;
 const descMates = kit.placeholder ? 0 : (db.releasesByKit.get(kit.id) ?? []).length - 1;
 const metaDescription = sentences([
-  `${brandName(release.brand)} ${release.name}${release.year ? ` (${release.year})` : ''}${descCar ? `: ${descCar}${descPlatform ? ` ${descPlatform}` : ''}` : descPlatform ? `: a release ${descPlatform}` : ''}.`,
+  `${brandName(release.brand)} ${release.name}${releasedYear(release) ? ` (${releasedYear(release)})` : ''}${descCar ? `: ${descCar}${descPlatform ? ` ${descPlatform}` : ''}` : descPlatform ? `: a release ${descPlatform}` : ''}.`,
   boxRows.length > 0 ? `${count(boxRows.length, 'part')} in the box${descOptions ? ` and ${count(descOptions, 'option part')}` : ''}, with part numbers.`
     : rows.length > 0 ? `Parts list of ${count(rows.length, 'part')} with part numbers.` : '',
   descManuals > 0 && `Build manual${sheets.length ? ' and setup sheets' : ''} linked.`,
@@ -168,7 +169,7 @@ const metaDescription = sentences([
   descMates > 0 && `${count(descMates, 'other release')} on the same platform.`,
 ]);
 ---
-<Base title={`${brandName(release.brand)} ${release.name}`} description={metaDescription} kind="release" sub={release.year ? `${brandName(release.brand)} · ${release.year}` : brandName(release.brand)} words={indexWords} filters={indexFilters} crumbs={[{ name: 'Hobbydex', href: '/' }, { name: 'RC cars', href: '/rc/' }, { name: brandName(release.brand), href: url.brand(release.brand), note: brandGone(release.brand) ? '(brand defunct)' : undefined }, kit.placeholder ? { name: 'Chassis not yet known' } : { name: kit.name, href: url.platform(kit.id) }, { name: release.name }]}>
+<Base title={`${brandName(release.brand)} ${release.name}`} description={metaDescription} kind="release" sub={releasedYear(release) ? `${brandName(release.brand)} · ${releasedYear(release)}` : brandName(release.brand)} words={indexWords} filters={indexFilters} crumbs={[{ name: 'Hobbydex', href: '/' }, { name: 'RC cars', href: '/rc/' }, { name: brandName(release.brand), href: url.brand(release.brand), note: brandGone(release.brand) ? '(brand defunct)' : undefined }, kit.placeholder ? { name: 'Chassis not yet known' } : { name: kit.name, href: url.platform(kit.id) }, { name: release.name }]}>
   <p class="pagetype">{release.kind === 'kit' ? 'Kit release' : 'Release'}</p>
   <h1><span>{brandName(release.brand)} {release.name}</span><Discontinued item={release} />{release.color && <Fragment set:html={' ' + colourDot(release.color)} />}</h1>
   {colourItems.length > 0 && <ColourSwitch label="Colours of this release" lead="Also available in" size="small" items={colourItems} />}
@@ -197,8 +198,8 @@ const metaDescription = sentences([
     <dt>Status</dt><dd>{statusOf(release) === 'released' && !releasedOf(release) ? 'on sale' : statusOf(release)}</dd>
     {replacedByReleases.length > 0 && <><dt>Replaced by</dt><dd>{replacedByReleases.map((r, i) => <>{i > 0 && <br />}<a href={url.release(r.id)}>{brandName(r.brand)} {r.name}</a></>)}</dd></>}
     {replaces && <><dt>Replaces</dt><dd><a href={url.release(replaces.id)}>{brandName(replaces.brand)} {replaces.name}</a></dd></>}
-    {original && <><dt>Re-release of</dt><dd><a href={url.release(original.id)}>{original.name}</a>{original.year ? ` (${original.year})` : ''}</dd></>}
-    {reReleases.length > 0 && <><dt>Re-released as</dt><dd>{reReleases.map((r, i) => <>{i > 0 && <br />}<a href={url.release(r.id)}>{r.name}</a>{r.year ? ` (${r.year})` : ''}</>)}</dd></>}
+    {original && <><dt>Re-release of</dt><dd><a href={url.release(original.id)}>{original.name}</a>{releasedYear(original) ? ` (${releasedYear(original)})` : ''}</dd></>}
+    {reReleases.length > 0 && <><dt>Re-released as</dt><dd>{reReleases.map((r, i) => <>{i > 0 && <br />}<a href={url.release(r.id)}>{r.name}</a>{releasedYear(r) ? ` (${releasedYear(r)})` : ''}</>)}</dd></>}
   </dl>
     <span class="typeicon" title={kitTypeOne[release.category ?? kit.category ?? 'car'] ?? release.category ?? kit.category}><ReleaseArt id={release.id} category={release.category ?? kit.category} color={releaseColour(release)} art={release.art} size="12rem" class="hero" /></span>
   </div>

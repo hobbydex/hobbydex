@@ -13,6 +13,7 @@ import { byCategory, categories, uncategorised, uncatSlug } from '../../../lib/c
 import { driveLabel } from '../../../lib/drive';
 import { sentences, count, nameList } from '../../../lib/descriptions';
 import Videos from '../../../components/Videos.astro';
+import { yearSpan } from '../../../lib/yearSpan';
 import { brandJsonLd } from '../../../lib/brandJsonLd';
 export function getStaticPaths() {
   return db.brands.map((b) => ({ params: { brand: key(b.id)[0] }, props: { brand: b } }));
@@ -29,13 +30,11 @@ const brandVideos = db.documents.filter((d) => d.kind === 'video' && d.brand ===
 const MANY = 12;
 const kitRows = kits.map((k) => {
   const rs = db.releasesByKit.get(k.id) ?? [];
-  const ys = rs.map((r) => r.year).filter((y): y is number => !!y);
-  return { k, n: rs.length, from: ys.length ? Math.min(...ys) : undefined, to: ys.length ? Math.max(...ys) : undefined };
+  return { k, n: rs.length, years: yearSpan(rs) };
 });
 const kitGroups = kitTypeOrder.concat([...new Set(kits.map((k) => k.category ?? 'car'))].filter((c) => !kitTypeOrder.includes(c)))
   .map((t) => [t, kitRows.filter((r) => (r.k.category ?? 'car') === t).sort((a, b) => a.k.name.localeCompare(b.k.name, undefined, { numeric: true }))] as const)
   .filter(([, rs]) => rs.length > 0);
-const years = (r: { from?: number; to?: number }) => (r.from === undefined ? '' : r.from === r.to ? `${r.from}` : `${r.from}-${r.to}`);
 // the company that owns the brand, and its other brands
 const owner = brand.owner ? db.company.get(brand.owner) : undefined;
 // owner_source: the page that states it, or a document of the brand (linked by the maker page that lists it)
@@ -106,7 +105,7 @@ const jsonld = brandJsonLd(brand, new URL(url.brand(brand.id), Astro.site).href,
     <table class="releases">
       <thead><tr><th>Platform</th><th>Scale</th><th>Drive</th><th>Power</th><th class="num">Releases</th><th>Years</th></tr></thead>
       <tbody>{rs.map((r) => <tr data-q={[r.k.name, r.k.scale, r.k.drive, driveLabel(r.k.drive), r.k.power, kitTypeOne[t] ?? t].filter(Boolean).join(' ').toLowerCase()}>
-        <td class="name">{r.k.art ? <ReleaseArt id={r.k.id} category={r.k.category} kitArt={r.k.art} size="1.3em" class="inrow" /> : <Icon name={kitTypeIcon(r.k.category)} label={kitTypeOne[r.k.category ?? 'car'] ?? r.k.category} size="1.3em" />} <a href={url.platform(r.k.id)}>{r.k.name}</a></td><td data-label="Scale">{r.k.scale}</td><td data-label="Drive">{driveLabel(r.k.drive)}</td><td data-label="Power">{r.k.power}</td><td class="num" data-label="Releases">{r.n || ''}</td><td data-label="Years">{years(r)}</td></tr>)}</tbody>
+        <td class="name">{r.k.art ? <ReleaseArt id={r.k.id} category={r.k.category} kitArt={r.k.art} size="1.3em" class="inrow" /> : <Icon name={kitTypeIcon(r.k.category)} label={kitTypeOne[r.k.category ?? 'car'] ?? r.k.category} size="1.3em" />} <a href={url.platform(r.k.id)}>{r.k.name}</a></td><td data-label="Scale">{r.k.scale}</td><td data-label="Drive">{driveLabel(r.k.drive)}</td><td data-label="Power">{r.k.power}</td><td class="num" data-label="Releases">{r.n || ''}</td><td data-label="Years">{r.years}</td></tr>)}</tbody>
     </table>
   </section>)}
   <script>
@@ -169,7 +168,7 @@ const jsonld = brandJsonLd(brand, new URL(url.brand(brand.id), Astro.site).href,
   {chassisless.length > 0 && <details class="chassisless">
     <summary>Chassis not yet known <span class="muted">({chassisless.length})</span></summary>
     <p class="muted">No source names the chassis of these releases yet; they are not platforms.</p>
-    <ul>{chassisless.map((r) => <li><a href={url.release(r.id)}>{r.number ?? r.name}</a>{r.number && r.name !== r.number && <span class="muted"> {r.name}</span>}{r.year && <span class="muted"> {r.year}</span>}<DateDoubt reason={yearDoubt(r)} /><Discontinued item={r} /></li>)}</ul>
+    <ul>{chassisless.map((r) => <li><a href={url.release(r.id)}>{r.number ?? r.name}</a>{r.number && r.name !== r.number && <span class="muted"> {r.name}</span>}{yearSpan([r]) && <span class="muted"> {yearSpan([r])}</span>}<DateDoubt reason={yearDoubt(r)} /><Discontinued item={r} /></li>)}</ul>
   </details>}
 </Base>
 
@@ -181,4 +180,5 @@ const jsonld = brandJsonLd(brand, new URL(url.brand(brand.id), Astro.site).href,
   details.chassisless ul { list-style: none; padding: 0; margin: 0.5rem 0 0; columns: 13rem; column-gap: 1.5rem; }
   details.chassisless li { break-inside: avoid; padding: 0.1rem 0; }
   @media (max-width: 40em) { details.chassisless ul { columns: 1; } }
+  @media (max-width: 600px) { table.releases td[data-label]:not(:empty) { display: inline-block; white-space: normal; } }
 </style>

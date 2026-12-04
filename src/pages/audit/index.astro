@@ -1,6 +1,6 @@
 ---
 import Base from '../../layouts/Base.astro';
-import { db, brandName, url } from '../../lib/data';
+import { db, brandName, url, releasedOf } from '../../lib/data';
 import { catName } from '../../lib/categories';
 import { columns, specOf } from '../../lib/categoryColumns';
 // Where the data is thinnest: computed from the export at build time.
@@ -10,7 +10,7 @@ const unnamed = parts.filter((p) => p.name === p.number || !p.name);
 const ocr = parts.filter((p) => /OCR/.test(p.notes ?? ''));
 const uncategorised = parts.filter((p) => !p.category);
 const empty = db.releases.filter((r) => !(r.contains ?? []).length);
-const noYear = db.releases.filter((r) => !r.year);
+const noYear = db.releases.filter((r) => !releasedOf(r) && !r.announced);
 const lonelyKits = db.kits.filter((k) => !(db.releasesByKit.get(k.id) ?? []).length);
 const anyCar = new Set(db.categories.filter((c) => c.any_car).map((c) => c.id.split('/')[1]));
 const inBox = new Set(db.releases.flatMap((r) => (r.contains ?? []).map((c) => c.part)));
