@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { shownDate } from '../src/lib/shownDate.ts';
+import { gitContentDate } from './git-content-date.mjs';
 
 const built = existsSync('dist/sitemap-index.xml');
 const entries = built ? readdirSync('dist').filter((f) => /^sitemap-\d+\.xml$/.test(f)).flatMap((f) =>
@@ -13,7 +14,6 @@ const entries = built ? readdirSync('dist').filter((f) => /^sitemap-\d+\.xml$/.t
 const lastmod = new Map(entries.map((e) => [e.loc, e.lastmod]));
 const dataRepo = process.env.HOBBYDEX_DATA_REPO ?? 'data-repo';
 const dataFile = process.env.HOBBYDEX_DATA ?? 'data/hobbydex-rc.json';
-const gitDate = (cwd, file) => execFileSync('git', ['-c', 'log.showSignature=false', 'log', '-1', '--follow', '--diff-filter=AM', '--format=%ct', '--', file], { cwd, encoding: 'utf8' }).trim();
 const utcDay = (ct) => new Date(Number(ct) * 1000).toISOString().slice(0, 10);
 
 test('every page has a W3C date lastmod, never in the future, and the index carries one per sitemap', { skip: !built }, () => {
@@ -39,9 +39,12 @@ test('pages match the content date of their record, and that date is never after
     const file = m[1] === 'parts' ? `data/parts/${m[2]}/${m[3].slice(0, 2).toUpperCase()}/${m[3]}.toml` : `data/releases/${m[2]}/${m[3]}.toml`;
     const rec = records.get(`${m[1].slice(0, -1)}/${m[2]}/${m[3]}`);
     if (!existsSync(`${dataRepo}/${file}`) || !rec) continue;
-    const own = utcDay(gitDate(dataRepo, file)), shown = shownDate(rec);
-    // a pure move is no change (--diff-filter=AM skips it); a bookkeeping-only commit (a source, a seen_by bound) leaves the content date older
-    assert.ok(shown <= own, `${loc}: content date ${shown} after its file's last commit (${own})`);
+    // the record's date covers its art file too (art/<kind>/<brand>/<slug>.svg), a removal included; asked only when needed
+    const shown = shownDate(rec), date = (f) => Number(gitContentDate(dataRepo, f) || 0);
+    let own = utcDay(date(file));
+    if (shown > own) own = utcDay(Math.max(date(file), date(`art/${m[1]}/${m[2]}/${m[3]}.svg`)));
+    // a pure move is no change; a copy is the file's add (gitContentDate); a bookkeeping-only commit (a source, a seen_by bound) leaves the content date older
+    assert.ok(shown <= own, `${loc}: content date ${shown} after the last commit of its file and art (${own})`);
     // the page also shows its kit, parts, specs and documents, so it can be newer than its record but never older
     assert.ok(got >= shown, `${loc}: lastmod ${got} older than its record's content date (${shown})`);
     checked++;
@@ -51,7 +54,7 @@ test('pages match the content date of their record, and that date is never after
 
 test('faq: the last commit of its source file', { skip: !built || !existsSync('.git') }, () => {
   if (execFileSync('git', ['rev-parse', '--is-shallow-repository'], { encoding: 'utf8' }).trim() !== 'false') return;
-  assert.equal(lastmod.get('/faq/'), utcDay(gitDate('.', 'src/pages/faq.astro')));
+  assert.equal(lastmod.get('/faq/'), utcDay(gitContentDate('.', 'src/pages/faq.astro')));
 });
 
 test('the footer says the same date as the sitemap', { skip: !built }, () => {
