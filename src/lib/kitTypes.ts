@@ -45,6 +45,6 @@ export const kitTypeAbout: Record<string, string> = {
   car: "Cars that fit none of the other types.",
   boat: "Radio controlled boats.",
 };
-const ICON: Record<string, string> = { 'street-basher': 'car', 'speed-run': 'pan-car', gt: 'touring', 'on-road': 'touring', 'tractor-truck': 'truck' };
+const ICON: Record<string, string> = { 'street-basher': 'car', 'speed-run': 'pan-car', gt: 'touring', 'on-road': 'touring' };
 export const kitTypeIcon = (c?: string) => ICON[c ?? 'car'] ?? c ?? 'car';
 export const kitTypeOrder = Object.keys(kitTypeLabel);
