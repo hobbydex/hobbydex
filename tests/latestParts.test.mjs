@@ -1,7 +1,7 @@
 // The Latest view's part rule (lib/latestParts.ts): which parts are listed, and which dates count for a part.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { showPartInLatest, hasRealPartDate, isGenericPart, GENERIC_CATEGORIES } from '../src/lib/latestParts.ts';
+import { showPartInLatest, hasRealPartDate, isGenericPart, GENERIC_CATEGORIES, unstatedFirstSeenDay } from '../src/lib/latestParts.ts';
 
 const brands = { 'kit/a/x': 'brand/a', 'kit/a/y': 'brand/a', 'kit/b/z': 'brand/b', 'kit/c/w': 'brand/c' };
 const brandOf = (kit) => brands[kit];
@@ -25,13 +25,27 @@ test('a shop or catalogue seen_by bound is not a date; a maker news page full da
   assert.equal(hasRealPartDate({ announced: '2026-02' }), true);
 });
 
-test('a part first seen on its maker site (first_seen) is listed in Latest, not in the platform block', () => {
+test('a part first seen on its maker site (first_seen) is dated, in Latest and the platform block', () => {
   const firstSeen = { seen_by: '2026-12-09', seen_by_source: 'https://maker.example/en/product/E-1', first_seen: '2026-12-09' };
   assert.equal(showPartInLatest({ category: 'esc', ...firstSeen, fits: [] }, brandOf), true);
   assert.equal(showPartInLatest({ category: 'body', ...firstSeen, fits: fits('kit/a/x') }, brandOf), true);
   assert.equal(showPartInLatest({ category: 'bearing', ...firstSeen, fits: [] }, brandOf), false);
   assert.equal(showPartInLatest({ category: 'esc', seen_by: '2026-12-09', seen_by_source: 'https://maker.example/en/product/E-1', fits: [] }, brandOf), false);
-  assert.equal(hasRealPartDate(firstSeen), false);
+  assert.equal(showPartInLatest({ category: 'esc', ...firstSeen, fits: fits('kit/a/x') }, brandOf), false);   // one brand's cars
+  assert.equal(hasRealPartDate(firstSeen), true);
+  const parts = [{ name: 'Old', released: '2026-01-01' }, { name: 'New', ...firstSeen }, { name: 'Shop', ...shopSeen }];
+  assert.deepEqual(newestDatedParts(parts, 5).map((p) => p.name), ['New', 'Old']);
+});
+
+test('a first-seen part is listed by its seen_by day on or before first_seen, else by first_seen', () => {
+  const sitemap = 'https://maker.example/sitemap.xml';
+  assert.equal(realPartDate({ seen_by: '2026-12-09', seen_by_source: sitemap, first_seen: '2026-12-14' }), '2026-12-09');
+  assert.equal(realPartDate({ seen_by: '2026-12', seen_by_source: sitemap, first_seen: '2026-12-14' }), '2026-12-14');
+  assert.equal(realPartDate({ seen_by: '2026-12-20', seen_by_source: sitemap, first_seen: '2026-12-14' }), '2026-12-14');
+  assert.equal(realPartDate({ first_seen: '2026-12-14', released: '2026-11' }), '2026-11');
+  assert.equal(unstatedFirstSeenDay({ seen_by: '2026-12', first_seen: '2026-12-14' }), '2026-12-14');
+  assert.equal(unstatedFirstSeenDay({ year: 2026, seen_by: '2026-12', first_seen: '2026-12-14' }), undefined);
+  assert.equal(unstatedFirstSeenDay({ seen_by: '2026-12-09' }), undefined);
 });
 
 test('a part fitting cars of one brand only is left off, even on several kits', () => {
@@ -59,7 +73,6 @@ test('other categories are never listed', () => {
     assert.equal(showPartInLatest({ category, ...dated, fits: [] }, brandOf), false, String(category));
   }
 });
-
 import { realPartDate, newestDatedParts } from '../src/lib/latestParts.ts';
 
 const pool = [
