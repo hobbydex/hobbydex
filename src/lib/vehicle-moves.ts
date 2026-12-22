@@ -51,9 +51,11 @@ export const vehicleMoves: Record<string, Record<string, string>> = {
     'fiestas2000': 'fiesta-s2000',
     'focus-wrc-rally': 'focus-wrc',
     'mustang-gt-coupe': 'mustang-gt',
+    'mustang-vgjr-fun-haver-v2': 'mustang',
     'puma-hybrid-rally1-spec': 'puma-hybrid-rally1',
     'ranger-scx24-6-1': 'ranger',
     'raptor-xl-5': 'raptor',
+    'zakspeed-turbo-capri-gr-5-wurth': 'zakspeed-turbo-capri-gr-5',
   },
   'hummer': {
     'ev-fcx18': 'ev',
@@ -93,6 +95,9 @@ export const vehicleMoves: Record<string, Record<string, string>> = {
     'rx-7-fd3s-190mm': 'rx-7-fd3s',
     'rx8': 'rx-8',
   },
+  'mclaren': {
+    'f1-gtr-gulf-racing': 'f1-gtr',
+  },
   'mercedes-benz': {
     '190-e-2-5-16-evo-ii-team-zakspeed': '190-e-2-5-16-evo-ii',
     '190e-2-5-16-evolution-ii': '190-e-2-5-16-evo-ii',
@@ -100,6 +105,7 @@ export const vehicleMoves: Record<string, Record<string, string>> = {
     'actros-arocs-gigaspace': 'actros-ii-arocs-gigaspace',
     'actros-full-metal': 'actros',
     'actros-ii-gigaspace': 'actros-ii-arocs-gigaspace',
+    'amg-gt3-legend-of-spa': 'amg-gt3',
     'amg-gt3-non-deco': 'amg-gt3',
     'arocs-actros': 'arocs',
     'bonneted-truck': 'round-hood',
@@ -110,8 +116,12 @@ export const vehicleMoves: Record<string, Record<string, string>> = {
     'unimog-3250mm': 'unimog-3-250',
     'unimog-fcx24': 'unimog',
   },
+  'mitsubishi': {
+    'evo-6-5-tme': 'evo-6-5',
+  },
   'nissan': {
     'gt-r-r35-pro-mod-tough-color': 'gt-r-r35-pro-mod',
+    'gt-r-tokachi-24hours-race': 'gt-r',
     'gt-rlm': 'gt-r-lm',
     'gtr-gt3': 'gt-r-gt3',
     'r32-gt-r': 'skyline-gt-r-r32',
@@ -151,6 +161,7 @@ export const vehicleMoves: Record<string, Record<string, string>> = {
   'subaru': {
     'impreza-kx1clear': 'impreza-kx1',
     'impreza-mexico': 'impreza',
+    'impreza-wrc-monte-carlo': 'impreza-wrc',
     'impreza-wrc2008': 'impreza-wrc-08',
   },
   'toyota': {
@@ -173,6 +184,7 @@ export const vehicleMoves: Record<string, Record<string, string>> = {
     'lc80-fcx18': 'land-cruiser-80',
     'lc80-fcx18s-v2': 'land-cruiser-80',
     'lc80-land-cruiser-fcx18': 'land-cruiser-80',
+    'tom-s-exiv-jtcc': 'exiv-jtcc',
     'tundra-bodyshell': 'tundra',
     'tundra-truck': 'tundra',
   },

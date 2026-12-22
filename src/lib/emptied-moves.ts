@@ -19,6 +19,12 @@ export const categoryBrandMoves: Record<string, string> = {
   'body-accessory/protek-rc': '/rc/categories/body-accessory/',
   'electronics/mip': '/rc/categories/electronics/',
   'electronics/vaterra': '/rc/categories/electronics/',
+  'gear/exceed-jp': '/rc/categories/gear/',
+  'pin-clip/kraken-rc': '/rc/categories/pin/kraken-rc/',
+  'pin-clip/tuning-haus': '/rc/categories/pin/',
+  'pin-clip/hb-racing': '/rc/categories/pin/hb-racing/',
+  'body/strc': '/rc/categories/body/',
+  'suspension/dynamite': '/rc/categories/suspension/',
 };
 // a platform x category parts page emptied: the platform page (its option parts are listed there)
 export const platformCategoryMoves: Record<string, string> = {
