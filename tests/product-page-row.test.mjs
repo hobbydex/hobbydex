@@ -11,6 +11,8 @@ const dataFile = process.env.HOBBYDEX_DATA ?? 'data/hobbydex-rc.json';
 const ready = existsSync('dist/rc/releases') && existsSync(dataFile);
 const data = ready ? JSON.parse(readFileSync(dataFile, 'utf8')) : {};
 const page = (dir, id) => `dist/rc/${dir}/${id.split('/').slice(1).join('/')}/index.html`;
+// a spec table names its own sources (<p class="muted specsrc">Source: ...): not the maker link this test looks for
+const outsideSpecs = (html) => html.replace(/<p class="[^"]*\bspecsrc\b[^"]*">[\s\S]*?<\/p>/g, '');
 const facts = (html) => html.match(/<dl class="facts"[\s\S]*?<\/dl>/)?.[0] ?? '';
 
 // the records with a maker link of their own and a built page, every one checked for the row and the link in it
@@ -24,7 +26,7 @@ const check = (dir, records, min) => {
     const html = readFileSync(page(dir, r.id), 'utf8');
     const row = facts(html).match(/<dt[^>]*>Product page<\/dt>\s*<dd[^>]*>([\s\S]*?)<\/dd>/);
     if (!row || !makerOwnLinks(r.links).some((l) => row[1].includes(`href="${l.url.replaceAll('&', '&amp;')}"`))) missing.push(r.id);
-    if (/>Source: <a /.test(html)) sourceLine.push(r.id);
+    if (/>Source: <a /.test(outsideSpecs(html))) sourceLine.push(r.id);
   }
   assert.deepEqual(missing, [], `${dir} pages whose facts lack a Product page row linking their own maker page`);
   assert.deepEqual(sourceLine, [], `${dir} pages that still repeat the maker link as a Source line under the search box`);
