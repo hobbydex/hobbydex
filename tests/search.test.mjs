@@ -98,6 +98,16 @@ test('index: only platforms, releases, parts, specs, brands, makes and categorie
   }
 }));
 
+// `numbers` of a release (hobbydex-rc docs/schema.md): the other item numbers the same car is sold under
+const DATA = process.env.HOBBYDEX_DATA ?? 'data/hobbydex-rc.json';
+const renumbered = built && existsSync(DATA) ? JSON.parse(await readFile(DATA, 'utf8')).releases.filter((r) => r.numbers?.length).slice(0, 5) : [];
+test('index: a release is found by each of its other numbers', { skip: !renumbered.length && 'no build, or no release with numbers' }, () => withIndex(async (search) => {
+  for (const r of renumbered) for (const n of r.numbers) {
+    const hits = (await search(n)).map((x) => x.url.toLowerCase());
+    assert.ok(hits.slice(0, 10).some((u) => u.includes(`/${r.id.split('/').slice(1).join('/').toLowerCase()}`)), `${n} finds ${r.id}`);
+  }
+}));
+
 test('a make comes first for its full name or the start of it', () => {
   const datas = [
     { meta: { type: 'release', title: 'Tamiya Mercedes-Benz Unimog 406' } },
