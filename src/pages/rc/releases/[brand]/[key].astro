@@ -319,25 +319,26 @@ const metaDescription = sentences([
           <details><summary class="muted">list</summary><ul>{ds.map((d) => <li>{docKindLabel(d.kind)}: {d.title}{d.date && <span class="muted"> · {d.date}</span>}</li>)}</ul></details>
         </li>; })}</ul>}
     </>}
-  <style>
+  <style is:global>
+    /* global: a scoped style writes its mark on every cell, a third of the page on a car with 400 parts; names that child components use too (.w-brand) stay under .catgroup */
     .tabs { display: flex; flex-wrap: wrap; gap: 0.25rem; border-bottom: 1px solid var(--border, #8884); margin: 1.5rem 0 0.5rem; }
     .tab { font: inherit; background: none; border: 1px solid transparent; border-bottom: none; border-radius: 6px 6px 0 0; padding: 0.4rem 0.8rem; cursor: pointer; color: inherit; }
     .tab[aria-selected='true'] { border-color: var(--border, #8884); background: var(--bg, transparent); font-weight: 600; margin-bottom: -1px; }
-    :global(body.hastabs) .panelhead { display: none; }
+    body.hastabs .panelhead { display: none; }
     .catgroup table { table-layout: fixed; width: 100%; }
     .catgroup td.num { white-space: normal; overflow-wrap: anywhere; }
-    .w-qty { width: 4rem; } .w-brand { width: 8rem; } .w-step { width: 9rem; }
+    .catgroup .w-qty { width: 4rem; } .catgroup .w-brand { width: 8rem; } .catgroup .w-step { width: 9rem; }
     /* the manual's build step per part: hidden until asked for, the column is wide on race kits */
-    :global(body:not(.steps-on)) .c-step { display: none; }
+    body:not(.steps-on) .c-step { display: none; }
     .steptoggle { margin-left: 1rem; }
     /* phones: the name column needs the room; the brand is nearly always the kit's own */
-    @media (max-width: 40rem) { .catgroup th, .catgroup td { padding-left: 0.4rem; padding-right: 0.4rem; } .w-qty { width: 3rem; } .w-step { width: 4.5rem; } .c-brand { display: none; } .catgroup td { overflow-wrap: anywhere; } }
+    @media (max-width: 40rem) { .catgroup th, .catgroup td { padding-left: 0.4rem; padding-right: 0.4rem; } .catgroup .w-qty { width: 3rem; } .catgroup .w-step { width: 4.5rem; } .catgroup .c-brand { display: none; } .catgroup td { overflow-wrap: anywhere; } }
     .catgroup h3 { display: flex; align-items: center; gap: 0.4rem; margin: 1.2rem 0 0.4rem; font-size: 1rem; }
     .catgroup { scroll-margin-top: 0.5rem; }
     .gearing { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.5rem; }
     .gearing p { margin: 0; flex: 1 1 14rem; }
     .gearing .ratio { font-size: 1.25rem; font-weight: 600; font-variant-numeric: tabular-nums; }
-    .gearing :global(svg) { display: block; max-width: 100%; height: auto; }
+    .gearing svg { display: block; max-width: 100%; height: auto; }
   </style>
   <DoubtNote on={!!dateDoubt(release)} />
   <SeenNote rows={[release]} />
