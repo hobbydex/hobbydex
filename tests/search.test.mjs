@@ -9,6 +9,14 @@ import { existsSync } from 'node:fs';
 import { join, extname, resolve } from 'node:path';
 import { rankHits, rankedSearch } from '../public/search-rank.js';
 
+const DIST = resolve('dist');
+const built = existsSync(join(DIST, 'pagefind', 'pagefind.js'));
+// Releases with `numbers` (hobbydex-rc docs/schema.md): the other item numbers the same car is sold under. Read here, before
+// the first test: parsing the data file holds this process for seconds, and a pause between two searches kills the index
+// server's open sockets ("Failed to load the index chunk ... fetch failed").
+const DATA = process.env.HOBBYDEX_DATA ?? 'data/hobbydex-rc.json';
+const renumbered = built && existsSync(DATA) ? JSON.parse(await readFile(DATA, 'utf8')).releases.filter((r) => r.numbers?.length).slice(0, 5) : [];
+
 const d = (type, title, sub = '', category) => ({ meta: { type, title, sub }, filters: category ? { category: [category] } : {} });
 const order = (text, datas) => rankHits(text, datas).map((i) => datas[i].meta.title);
 
@@ -51,8 +59,6 @@ test('a release whose name holds the words comes before parts', () => {
 });
 
 // ---- the built index ----
-const DIST = resolve('dist');
-const built = existsSync(join(DIST, 'pagefind', 'pagefind.js'));
 const TYPES = new Set(['platform', 'release', 'part', 'spec', 'brand', 'make', 'category']);
 
 let server, search;
@@ -98,9 +104,6 @@ test('index: only platforms, releases, parts, specs, brands, makes and categorie
   }
 }));
 
-// `numbers` of a release (hobbydex-rc docs/schema.md): the other item numbers the same car is sold under
-const DATA = process.env.HOBBYDEX_DATA ?? 'data/hobbydex-rc.json';
-const renumbered = built && existsSync(DATA) ? JSON.parse(await readFile(DATA, 'utf8')).releases.filter((r) => r.numbers?.length).slice(0, 5) : [];
 test('index: a release is found by each of its other numbers', { skip: !renumbered.length && 'no build, or no release with numbers' }, () => withIndex(async (search) => {
   for (const r of renumbered) for (const n of r.numbers) {
     const hits = (await search(n)).map((x) => x.url.toLowerCase());
