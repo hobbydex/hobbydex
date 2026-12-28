@@ -72,7 +72,11 @@ hobbydex.com {
 		X-Content-Type-Options nosniff
 		Referrer-Policy strict-origin-when-cross-origin
 		-Server
+		-Last-Modified
 	}
+	# A file's mtime comes from its hash (deploy.sh), not from the day it changed: as Last-Modified it would answer 304 to
+	# every If-Modified-Since, also for a changed page. Only the ETag says whether a page is the same.
+	request_header -If-Modified-Since
 
 	# Hashed file names never change: Astro assets and the Pagefind index and fragments.
 	@immutable path /_astro/* /pagefind/index/* /pagefind/fragment/*
