@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
@@ -69,7 +69,7 @@ test('--summary gives one entry per UTC day with the bot split and the since fil
   assert.equal(later.since, '2026-11-05');
 });
 
-test('--summary: a human browser request counts as a page view and a visitor, a static file does not', () => {
+test('--summary: a human browser request counts as a page view and a visitor, a static file does not', (t) => {
   const line = (uri, ua, ip, status = 200, method = 'GET') => JSON.stringify({
     ts: 1793786500, status,
     request: { method, uri, client_ip: ip, remote_ip: ip, headers: { 'User-Agent': [ua] } },
@@ -84,6 +84,7 @@ test('--summary: a human browser request counts as a page view and a visitor, a 
     line('/rc/parts', chrome, '198.51.100.9', 403),
   ].join('\n') + '\n';
   const dir = mkdtempSync(join(tmpdir(), 'bot-report-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
   const file = join(dir, 'access.log');
   writeFileSync(file, input);
   const out = summary([file]);
@@ -144,7 +145,7 @@ print(json.dumps(m.summarise(files, '', '2026-11-06')))`;
   assert.deepEqual(since.days.map((d) => d.day), ['2026-11-05', '2026-11-06']);
 });
 
-test('--summary counts requests, crawlers, 404s and 5xx per UTC hour and lists the paths behind them', () => {
+test('--summary counts requests, crawlers, 404s and 5xx per UTC hour and lists the paths behind them', (t) => {
   // 1793786400 is 2026-11-04 10:00:00 UTC
   const line = (ts, uri, ua, ip, status = 200) => JSON.stringify({
     ts, status, request: { method: 'GET', uri, client_ip: ip, remote_ip: ip, headers: { 'User-Agent': [ua] } },
@@ -159,6 +160,7 @@ test('--summary counts requests, crawlers, 404s and 5xx per UTC hour and lists t
   ];
   for (let i = 0; i < 50; i += 1) rows.push(line(1793793600 + i, '/rc/parts', chrome, '198.51.100.9'));
   const dir = mkdtempSync(join(tmpdir(), 'bot-report-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
   const file = join(dir, 'access.log');
   writeFileSync(file, rows.join('\n') + '\n');
   const day = summary([file]).days[0];
