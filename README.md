@@ -20,10 +20,12 @@ npm run build      # dist/, including the Pagefind index
 `HOBBYDEX_DATA` overrides the export path (default `data/hobbydex-rc.json`).
 
 `npm run build` gives Astro a 2.5 GB heap (`--max-old-space-size=2560`): the
-full dataset needs about 1.7 GB live, and a lower limit makes V8 collect
+full dataset needs about 1.5 GB live, and a lower limit makes V8 collect
 garbage before the process grows past its 4 GB budget. A build that stops with
-"JavaScript heap out of memory" holds more than it should; find what, rather
-than raising the limit.
+"JavaScript heap out of memory" (V8 gives up at about 80% of the limit) holds
+more than it should; find what, rather than raising the limit. An index that a
+page module keeps stays for the whole build: it holds records, never texts made
+from them.
 
 ## Deploy
 
