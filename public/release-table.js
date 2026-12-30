@@ -35,13 +35,13 @@ export const MODE_LABELS = {
 // The rows as objects. The list's index columns are resolved here; the year is a number and its decade a value.
 // A row's trailing empty columns are left out of the list, so art, colour and doubt may be missing.
 export function decode(list) {
-  return list.rows.map(([tail, name, bi, ti, si, bu, st, date, flags, art, colour, doubt, group, power]) => {
+  return list.rows.map(([tail, name, bi, ti, si, bu, st, date, flags, art, colour, doubt, group, power, platformPower]) => {
     const [brand, brandName] = list.brands[bi];
     const [type, typeLabel, icon, wide] = list.types[ti];
     const build = list.builds[bu];
     return {
       url: `/rc/releases/${brand}/${tail}/`, name, brand, brandName, type, typeLabel, icon, wide: !!wide,
-      scale: list.scales[si], build: build[0], power: power == null ? '' : list.powers[power][0], buildLabel: power == null || list.powers[power][0] === 'unpowered' ? build[1] : `${build[1]} \u00b7 ${list.powers[power][1]}`.replace(/^ \u00b7 /, ''), status: list.statuses[st],
+      scale: list.scales[si], build: build[0], power: power == null ? '' : list.powers[power][0], platformPower: platformPower == null ? '' : list.powers[platformPower][0], buildLabel: power == null || list.powers[power][0] === 'unpowered' ? build[1] : `${build[1]} \u00b7 ${list.powers[power][1]}`.replace(/^ \u00b7 /, ''), status: list.statuses[st],
       date, dateText: dateLabel(date, flags), dateMode: dateMode(date, flags), year: date ? date.slice(0, 4) : NONE, seen: (flags & 1) > 0, seenKind: flags & 4 ? 'archive' : flags & 8 ? 'video' : 'page',
       doubt: doubt == null ? '' : list.doubts[doubt], art: art || '', colour: colour == null ? '' : list.colours[colour],
       group: group == null ? -1 : group,
@@ -62,10 +62,19 @@ export function valueOf(row, dim) {
   }
 }
 
+// The filter values a release answers to: its own value, except for the power. A brushed or brushless car is also
+// electric, and a car that states no power itself is found by its platform's.
+export function valuesOf(row, dim) {
+  if (dim !== 'power') return [valueOf(row, dim)];
+  const power = row.power || row.platformPower;
+  if (!power) return [NONE];
+  return power === 'brushless' || power === 'brushed' ? [power, 'electric'] : [power];
+}
+
 // The values that occur in the rows, per dimension.
 // plus yearRange: the first and last year that occur (the year stepper stays within them).
 export function presentValues(rows) {
-  const present = Object.fromEntries(DIMS.map((d) => [d, new Set(rows.map((r) => valueOf(r, d)))]));
+  const present = Object.fromEntries(DIMS.map((d) => [d, new Set(rows.flatMap((r) => valuesOf(r, d)))]));
   const years = [...present.year].filter((y) => y !== NONE).map(Number);
   present.yearRange = years.length ? [Math.min(...years), Math.max(...years)] : [0, 0];
   return present;
@@ -109,7 +118,7 @@ export function toSearch({ filters, sort, dir }) {
 // The rows that match every filter, except the one named (its options are counted over the others).
 export function filterRows(rows, filters, except) {
   const active = DIMS.filter((d) => filters[d] && d !== except);
-  return rows.filter((r) => active.every((d) => valueOf(r, d) === filters[d]));
+  return rows.filter((r) => active.every((d) => valuesOf(r, d).includes(filters[d])));
 }
 
 // For each dimension: value -> number of rows that match the other filters.
@@ -118,8 +127,7 @@ export function facets(rows, filters) {
   for (const dim of DIMS) {
     const counts = new Map();
     for (const r of filterRows(rows, filters, dim)) {
-      const v = valueOf(r, dim);
-      counts.set(v, (counts.get(v) ?? 0) + 1);
+      for (const v of valuesOf(r, dim)) counts.set(v, (counts.get(v) ?? 0) + 1);
     }
     out[dim] = counts;
   }
