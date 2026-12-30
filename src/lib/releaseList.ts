@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { db, key, brandName, dateKey, dateDoubt, releasedOf, seenOnly, seenKind, isComing } from './data';
+import { db, key, brandName, dateKey, dateDoubt, releasedOf, seenOnly, seenKind, isComing, type Release } from './data';
 import { releaseType, releaseScale } from './releaseTypes';
 import { kitTypeLabel, kitTypeIcon, kitTypeOrder } from './kitTypes';
 import { wideIcons } from './wideIcons';
@@ -9,13 +9,14 @@ import { releaseColour, colourwayGroups, colourLabels, groupName } from './colou
 import { colourDotStyle } from './colourDot';
 
 // The release list for the filterable table on /rc/releases/ (list.json). Each row is an array:
-// [id tail, name, brand, type, scale, build, status, date, flags, art, colour, doubt, group, power], trailing nulls left out.
+// [id tail, name, brand, type, scale, build, status, date, flags, art, colour, doubt, group, power, platform power], trailing nulls left out.
 // Brand, type, scale, build and status index the lists beside the rows; colour and doubt index `colours` and
 // `doubts`. The release URL is /rc/releases/<brand slug>/<id tail>/. The date is the release's date key ("2026-11",
 // "2012-05-01" or "" when undated). art is the file name of the release's outline in /art/ (see releaseArts).
 // flags: 1 = a seen_by bound only (the date reads "by ...", shown with an eye icon), 4 = that bound is an archive capture,
 // 8 = a video upload (neither: a page we saw), 2 = an announced date (megaphone icon), 16 = coming, not out yet (clock icon); same modes as DateText.astro.
 // The 14th column is the power system: an index into `powers` ([value, label]; "unpowered" is a release with no motor or engine), null when no source states it.
+// The 15th is the platform's power system, the same kind of index, on a release that states none itself: the power filter finds the release by it, the row does not show it.
 // A row with a doubt index has a date we are not sure of (the "?" with that reason).
 // The 13th column is the row's colourway group (lib/colourways.ts): an index into `groups`, or null. A group is
 // [name, [[id tail, swatch style, swatch name, livery flag], ...]]; the table shows its releases as one row with a swatch per colour.
@@ -29,7 +30,13 @@ export function releaseList() {
   const buildKinds = new Set(db.releases.map((r) => r.kind ?? ''));
   const builds = [...buildOrder.filter((b) => buildKinds.has(b)), ...[...buildKinds].filter((b) => b && !buildOrder.includes(b)).sort(), ...(buildKinds.has('') ? [''] : [])];
   // the power filter: the systems that occur, then "unpowered" (a release sold without motor or engine); a release that states none has no index
-  const powers = ['brushless', 'brushed', 'nitro', 'gas', 'none'].filter((x) => db.releases.some((r) => r.power === x));
+  const kitPower = new Map(db.kits.map((k) => [k.id, k.power === 'petrol' ? 'gas' : k.power]));
+  const platformPower = (r: Release) => (r.power || !r.kit ? undefined : kitPower.get(r.kit));
+  const isElectric = (x?: string) => x === 'electric' || x === 'brushless' || x === 'brushed';
+  const powers = ['electric', 'brushless', 'brushed', 'nitro', 'gas', 'none'].filter((x) => db.releases.some((r) => {
+    const p = r.power ?? platformPower(r);
+    return p === x || (x === 'electric' && isElectric(p));
+  }));
   const powerValue = (x: string) => (x === 'none' ? 'unpowered' : x);
   const statuses = ['released', 'announced', 'discontinued'].filter((s) => db.releases.some((r) => r.status === s));
   const colours: string[] = [], doubts: string[] = [];
@@ -53,7 +60,7 @@ export function releaseList() {
     const colour = main ? index(colours, tableColour(main)) : null;
     const doubt = dateDoubt(r) ? index(doubts, dateDoubt(r)!) : null;
     const row = [tail.join('/'), r.name, bi.get(r.brand), ti.get(type), si.get(releaseScale(r)), ui.get(r.kind ?? ''), sti.get(r.status), dateKey(r), flags,
-      r.art ? artFile(r.art) : null, colour, doubt, groupOf.get(r.id) ?? null, r.power ? pi.get(r.power) ?? null : null];
+      r.art ? artFile(r.art) : null, colour, doubt, groupOf.get(r.id) ?? null, r.power ? pi.get(r.power) ?? null : null, pi.get(platformPower(r) ?? '') ?? null];
     while (row.length && row[row.length - 1] === null) row.pop();
     return row;
   });

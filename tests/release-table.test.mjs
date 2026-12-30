@@ -133,3 +133,27 @@ test('the power system: label next to the build, filter values, "not stated" for
   const opts = options(plist, prows, {}, facets(prows, {}));
   assert.deepEqual(opts.power.map((o) => [o.label, o.count]), [['brushless', 1], ['No motor or engine', 1], ['Not stated', 1]]);
 });
+
+test('the electric filter holds brushed, brushless and the cars of an electric platform', () => {
+  const plist = { ...list, builds: [['rtr', 'RTR']], powers: [['electric', 'electric'], ['brushless', 'brushless'], ['brushed', 'brushed'], ['nitro', 'nitro'], ['unpowered', 'No motor or engine']],
+    rows: [
+      ['a', 'Brushless', 0, 0, 0, 0, 0, '2026-08', 0, null, null, null, null, 1],
+      ['b', 'Brushed', 0, 0, 0, 0, 0, '2026-08', 0, null, null, null, null, 2],
+      ['c', 'Electric', 0, 0, 0, 0, 0, '2026-08', 0, null, null, null, null, 0],
+      ['d', 'Platform electric', 0, 0, 0, 0, 0, '2026-08', 0, null, null, null, null, null, 0],
+      ['e', 'Platform nitro', 0, 0, 0, 0, 0, '2026-08', 0, null, null, null, null, null, 3],
+      ['f', 'Without motor', 0, 0, 0, 0, 0, '2026-08', 0, null, null, null, null, 4],
+      ['g', 'Open', 0, 0, 0, 0, 0, '2026-08'],
+    ] };
+  const prows = decode(plist);
+  const names = (power) => filterRows(prows, { power }).map((r) => r.name);
+  assert.deepEqual(names('electric'), ['Brushless', 'Brushed', 'Electric', 'Platform electric']);
+  assert.deepEqual(names('brushless'), ['Brushless']);
+  assert.deepEqual(names('nitro'), ['Platform nitro']);
+  assert.deepEqual(names(NONE), ['Open']);
+  // the row shows what the release itself states
+  assert.deepEqual(prows.map((r) => r.buildLabel), ['RTR · brushless', 'RTR · brushed', 'RTR · electric', 'RTR', 'RTR', 'RTR', 'RTR']);
+  const opts = options(plist, prows, {}, facets(prows, {}));
+  assert.deepEqual(opts.power.map((o) => [o.label, o.count]), [['electric', 4], ['brushless', 1], ['brushed', 1], ['nitro', 1], ['No motor or engine', 1], ['Not stated', 1]]);
+  assert.deepEqual(parseSearch('?power=electric', presentValues(prows)).filters, { power: 'electric' });
+});
